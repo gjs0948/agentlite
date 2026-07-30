@@ -104,6 +104,18 @@ class ReActAgent(SimpleAgent):
         self.max_steps = max_steps
         self._thoughts: list[str] = []
 
+        self._thought_required = False
+        if self.config.debug:
+            self._thought_required = True
+            self._system_message = Message.system(
+                system_prompt
+                + "\n\n"
+                "IMPORTANT: You MUST follow the Thought → Action → Observation cycle. "
+                "Before calling ANY tool (get_weather, get_tourist_attractions, calculator, etc.), "
+                "ALWAYS first call `thought` to explain your reasoning. "
+                "You may NOT call an action tool without preceding it with `thought`."
+            )
+
     def run(self, user_input: str) -> str:
         self.memory.build_compressible_messages(self.llm.chat)
         self._thoughts.clear()
@@ -128,6 +140,7 @@ class ReActAgent(SimpleAgent):
             openai_tool_calls = _to_openai_tool_calls(response["tool_calls"])
             new_messages: list[Message] = []
             handled_finish = False
+            had_thought = False
 
             for tc in response["tool_calls"]:
                 name = tc["name"]
@@ -136,6 +149,7 @@ class ReActAgent(SimpleAgent):
                     args = json.loads(tc["arguments"])
                     reasoning = args.get("reasoning", "")
                     self._thoughts.append(reasoning)
+                    had_thought = True
                     if self.config.debug:
                         _safe_print(f"[Thought] {reasoning[:200]}")
                     new_messages.append(
@@ -155,6 +169,11 @@ class ReActAgent(SimpleAgent):
                     return answer
 
                 else:
+                    if self._thought_required and not had_thought:
+                        auto_reasoning = f"I need to call {name} to help answer the user's question."
+                        self._thoughts.append(auto_reasoning)
+                        if self.config.debug:
+                            _safe_print(f"[Thought] {auto_reasoning}")
                     args = json.loads(tc["arguments"])
                     if self.config.debug:
                         _safe_print(f"[Action] {name}({args})")
