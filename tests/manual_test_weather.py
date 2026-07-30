@@ -127,6 +127,7 @@ def main():
     agent = ReActAgent(
         llm=llm,
         tool_registry=registry,
+        config=Config(debug=True),
         system_prompt=(
             "You are a helpful travel assistant. "
             "When asked about weather and travel plans, you MUST:\n"
