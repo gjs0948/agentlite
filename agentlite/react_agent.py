@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from typing import Any, Optional
 
 from .agent import SimpleAgent
@@ -8,6 +9,18 @@ from .config import Config
 from .llm import LLMClient
 from .message import Message, MessageRole
 from .tool_registry import ToolRegistry
+
+
+def _safe_print(*args: Any, **kwargs: Any) -> None:
+    try:
+        print(*args, **kwargs)
+    except UnicodeEncodeError:
+        safe_args = [
+            str(a).encode(sys.stdout.encoding or "utf-8", errors="replace").decode(sys.stdout.encoding or "utf-8")
+            if isinstance(a, str) else a
+            for a in args
+        ]
+        print(*safe_args, **kwargs)
 
 
 def _to_openai_tool_calls(tool_calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -103,7 +116,7 @@ class ReActAgent(SimpleAgent):
 
         for step in range(self.max_steps):
             if self.config.debug:
-                print(f"\n--- Step {step + 1}/{self.max_steps} ---")
+                _safe_print(f"\n--- Step {step + 1}/{self.max_steps} ---")
 
             response = self.llm.chat_with_tools(messages, tools=tool_schemas)
 
@@ -124,7 +137,7 @@ class ReActAgent(SimpleAgent):
                     reasoning = args.get("reasoning", "")
                     self._thoughts.append(reasoning)
                     if self.config.debug:
-                        print(f"[Thought] {reasoning[:200]}")
+                        _safe_print(f"[Thought] {reasoning[:200]}")
                     new_messages.append(
                         Message.tool(
                             content="Thought recorded.",
@@ -137,17 +150,17 @@ class ReActAgent(SimpleAgent):
                     args = json.loads(tc["arguments"])
                     answer = args.get("answer", "")
                     if self.config.debug:
-                        print(f"[Finish] {answer[:200]}")
+                        _safe_print(f"[Finish] {answer[:200]}")
                     self.memory.add(Message.assistant(answer))
                     return answer
 
                 else:
                     args = json.loads(tc["arguments"])
                     if self.config.debug:
-                        print(f"[Action] {name}({args})")
+                        _safe_print(f"[Action] {name}({args})")
                     result_text = self.tool_registry.execute(name, **args)
                     if self.config.debug:
-                        print(f"[Observation] {result_text[:200]}")
+                        _safe_print(f"[Observation] {result_text[:200]}")
                     new_messages.append(
                         Message.tool(
                             content=result_text,

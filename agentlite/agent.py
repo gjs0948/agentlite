@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from typing import Any, Optional
 
 from .config import Config
@@ -8,6 +9,18 @@ from .llm import LLMClient
 from .memory import Memory
 from .message import Message, MessageRole
 from .tool_registry import ToolRegistry
+
+
+def _safe_print(*args: Any, **kwargs: Any) -> None:
+    try:
+        print(*args, **kwargs)
+    except UnicodeEncodeError:
+        safe_args = [
+            str(a).encode(sys.stdout.encoding or "utf-8", errors="replace").decode(sys.stdout.encoding or "utf-8")
+            if isinstance(a, str) else a
+            for a in args
+        ]
+        print(*safe_args, **kwargs)
 
 
 def _to_openai_tool_calls(tool_calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -91,10 +104,10 @@ class SimpleAgent:
             name = tc["name"]
             args = json.loads(tc["arguments"])
             if self.config.debug:
-                print(f"[Tool] {name}({args})")
+                _safe_print(f"[Tool] {name}({args})")
             result_text = self.tool_registry.execute(name, **args)
             if self.config.debug:
-                print(f"[Tool Result] {result_text[:200]}")
+                _safe_print(f"[Tool Result] {result_text[:200]}")
             results.append(
                 Message.tool(
                     content=result_text,

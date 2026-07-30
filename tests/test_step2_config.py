@@ -8,7 +8,10 @@ from agentlite.config import Config
 
 class TestConfig:
     def test_defaults(self):
-        with patch("agentlite.config.load_dotenv"):
+        with (
+            patch("agentlite.config.load_dotenv"),
+            patch.dict(os.environ, {}, clear=True),
+        ):
             cfg = Config()
             assert cfg.model == "gpt-4o-mini"
             assert cfg.temperature == 0.7
