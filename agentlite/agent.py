@@ -5,6 +5,7 @@ from typing import Optional
 
 from .config import Config
 from .llm import LLMClient
+from .memory import Memory
 from .message import Message, MessageRole
 from .tool_registry import ToolRegistry
 
@@ -26,14 +27,16 @@ class SimpleAgent:
         self.system_prompt = system_prompt
         self.max_tool_iterations = max_tool_iterations
 
-        self._history: list[Message] = []
         self._system_message = Message.system(system_prompt)
+        self.memory = Memory()
 
     def run(self, user_input: str) -> str:
-        user_msg = Message.user(user_input)
-        self._history.append(user_msg)
+        self.memory.build_compressible_messages(self.llm.chat)
 
-        messages = self._build_messages()
+        user_msg = Message.user(user_input)
+        self.memory.add(user_msg)
+
+        messages = self.memory.build_messages(self._system_message)
 
         tool_schemas = self.tool_registry.get_schemas()
         has_tools = len(tool_schemas) > 0
@@ -49,23 +52,20 @@ class SimpleAgent:
                 assistant_msg = Message.assistant(
                     content=response["content"] or ""
                 )
-                self._history.append(assistant_msg)
+                self.memory.add(assistant_msg)
                 messages.append(assistant_msg)
 
                 for tool_result in tool_results:
-                    self._history.append(tool_result)
+                    self.memory.add(tool_result)
                     messages.append(tool_result)
             else:
                 final = response["content"]
-                self._history.append(Message.assistant(final))
+                self.memory.add(Message.assistant(final))
                 return final
 
         final = self.llm.chat(messages)
-        self._history.append(Message.assistant(final))
+        self.memory.add(Message.assistant(final))
         return final
-
-    def _build_messages(self) -> list[Message]:
-        return [self._system_message] + list(self._history)
 
     def _execute_tool_calls(
         self, tool_calls: list[dict]
@@ -89,8 +89,8 @@ class SimpleAgent:
         return results
 
     def clear_history(self) -> None:
-        self._history.clear()
+        self.memory.clear()
 
     @property
     def history(self) -> list[Message]:
-        return list(self._history)
+        return self.memory.get_messages()

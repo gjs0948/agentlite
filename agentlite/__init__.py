@@ -4,9 +4,10 @@ from .llm import LLMClient
 from .tool import Tool, CalculatorTool, ToolParameter
 from .tool_registry import ToolRegistry
 from .agent import SimpleAgent
+from .memory import Memory, TokenCounter
 
 __all__ = [
     "Message", "MessageRole", "Config", "LLMClient",
     "Tool", "CalculatorTool", "ToolParameter", "ToolRegistry",
-    "SimpleAgent",
+    "SimpleAgent", "Memory", "TokenCounter",
 ]
