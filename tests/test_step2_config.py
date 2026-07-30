@@ -8,12 +8,13 @@ from agentlite.config import Config
 
 class TestConfig:
     def test_defaults(self):
-        cfg = Config()
-        assert cfg.model == "gpt-4o-mini"
-        assert cfg.temperature == 0.7
-        assert cfg.max_tokens == 4096
-        assert cfg.base_url == "https://api.openai.com/v1"
-        assert cfg.debug is False
+        with patch("agentlite.config.load_dotenv"):
+            cfg = Config()
+            assert cfg.model == "gpt-4o-mini"
+            assert cfg.temperature == 0.7
+            assert cfg.max_tokens == 4096
+            assert cfg.base_url == "https://api.openai.com/v1"
+            assert cfg.debug is False
 
     def test_explicit_values_override_defaults(self):
         cfg = Config(model="gpt-4o", temperature=0.0, debug=True)

@@ -1,13 +1,27 @@
 from __future__ import annotations
 
 import json
-from typing import Optional
+from typing import Any, Optional
 
 from .config import Config
 from .llm import LLMClient
 from .memory import Memory
 from .message import Message, MessageRole
 from .tool_registry import ToolRegistry
+
+
+def _to_openai_tool_calls(tool_calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    result: list[dict[str, Any]] = []
+    for tc in tool_calls:
+        result.append({
+            "id": tc["id"],
+            "type": "function",
+            "function": {
+                "name": tc["name"],
+                "arguments": tc["arguments"],
+            },
+        })
+    return result
 
 
 class SimpleAgent:
@@ -49,8 +63,10 @@ class SimpleAgent:
 
             if response["tool_calls"]:
                 tool_results = self._execute_tool_calls(response["tool_calls"])
+                openai_tool_calls = _to_openai_tool_calls(response["tool_calls"])
                 assistant_msg = Message.assistant(
-                    content=response["content"] or ""
+                    content=response["content"] or "",
+                    tool_calls=openai_tool_calls,
                 )
                 self.memory.add(assistant_msg)
                 messages.append(assistant_msg)

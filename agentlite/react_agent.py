@@ -1,13 +1,27 @@
 from __future__ import annotations
 
 import json
-from typing import Optional
+from typing import Any, Optional
 
 from .agent import SimpleAgent
 from .config import Config
 from .llm import LLMClient
 from .message import Message, MessageRole
 from .tool_registry import ToolRegistry
+
+
+def _to_openai_tool_calls(tool_calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    result: list[dict[str, Any]] = []
+    for tc in tool_calls:
+        result.append({
+            "id": tc["id"],
+            "type": "function",
+            "function": {
+                "name": tc["name"],
+                "arguments": tc["arguments"],
+            },
+        })
+    return result
 
 
 class ReActAgent(SimpleAgent):
@@ -98,9 +112,9 @@ class ReActAgent(SimpleAgent):
                 self.memory.add(Message.assistant(final))
                 return final
 
-            handled_thought = False
-            handled_finish = False
+            openai_tool_calls = _to_openai_tool_calls(response["tool_calls"])
             new_messages: list[Message] = []
+            handled_finish = False
 
             for tc in response["tool_calls"]:
                 name = tc["name"]
@@ -118,7 +132,6 @@ class ReActAgent(SimpleAgent):
                             name=self.THOUGHT_TOOL_NAME,
                         )
                     )
-                    handled_thought = True
 
                 elif name == self.FINISH_TOOL_NAME:
                     args = json.loads(tc["arguments"])
@@ -143,18 +156,15 @@ class ReActAgent(SimpleAgent):
                         )
                     )
 
-            if handled_thought and not handled_finish:
-                if response["content"]:
-                    self.memory.add(Message.assistant(response["content"]))
-                self.memory.add_messages(new_messages)
-                messages.append(Message.assistant(response["content"] or ""))
-                messages.extend(new_messages)
-            elif not handled_finish:
-                if response["content"]:
-                    self.memory.add(Message.assistant(response["content"]))
-                self.memory.add_messages(new_messages)
-                messages.append(Message.assistant(response["content"] or ""))
-                messages.extend(new_messages)
+            assistant_msg = Message.assistant(
+                content=response["content"] or "",
+                tool_calls=openai_tool_calls,
+            )
+            self.memory.add(assistant_msg)
+            messages.append(assistant_msg)
+
+            self.memory.add_messages(new_messages)
+            messages.extend(new_messages)
 
         final = self.llm.chat(messages)
         self.memory.add(Message.assistant(final))

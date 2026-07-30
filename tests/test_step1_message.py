@@ -17,6 +17,16 @@ class TestMessage:
         msg = Message.assistant("Hi there!")
         assert msg.role == MessageRole.ASSISTANT
         assert msg.content == "Hi there!"
+        assert msg.tool_calls is None
+
+    def test_create_assistant_with_tool_calls(self):
+        tool_calls = [{
+            "id": "call_1",
+            "type": "function",
+            "function": {"name": "calc", "arguments": '{"expr": "1+1"}'},
+        }]
+        msg = Message.assistant("", tool_calls=tool_calls)
+        assert msg.tool_calls == tool_calls
 
     def test_create_tool_message(self):
         msg = Message.tool(content="42", tool_call_id="call_123", name="calculator")
@@ -39,3 +49,14 @@ class TestMessage:
         msg = Message(role="system", content="prompt", name="instructions")
         d = msg.to_dict()
         assert d["name"] == "instructions"
+
+    def test_to_dict_with_tool_calls(self):
+        tool_calls = [{
+            "id": "call_1",
+            "type": "function",
+            "function": {"name": "calc", "arguments": '{"expr": "1+1"}'},
+        }]
+        msg = Message.assistant("", tool_calls=tool_calls)
+        d = msg.to_dict()
+        assert d["tool_calls"] == tool_calls
+        assert d["content"] == ""
