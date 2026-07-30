@@ -1,0 +1,76 @@
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field, fields
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+
+def _find_dotenv(start: Path | None = None) -> Path | None:
+    if start is None:
+        start = Path.cwd()
+    if isinstance(start, str):
+        start = Path(start)
+    for parent in [start, *start.parents]:
+        env_file = parent / ".env"
+        if env_file.exists():
+            return env_file
+    return None
+
+
+_DEFAULT_VALUES = {
+    "api_key": "",
+    "base_url": "https://api.openai.com/v1",
+    "model": "gpt-4o-mini",
+    "temperature": 0.7,
+    "max_tokens": 4096,
+    "debug": False,
+}
+
+_VALUE_PARSERS = {
+    bool: lambda v: v.lower() in ("true", "1", "yes"),
+    int: int,
+    float: float,
+    str: str,
+}
+
+
+@dataclass
+class Config:
+    api_key: str = _DEFAULT_VALUES["api_key"]
+    base_url: str = _DEFAULT_VALUES["base_url"]
+    model: str = _DEFAULT_VALUES["model"]
+    temperature: float = _DEFAULT_VALUES["temperature"]
+    max_tokens: int = _DEFAULT_VALUES["max_tokens"]
+    debug: bool = _DEFAULT_VALUES["debug"]
+
+    _env_loaded: bool = field(default=False, init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        self._load_from_env()
+
+    def _load_from_env(self) -> None:
+        if self._env_loaded:
+            return
+
+        load_dotenv(_find_dotenv(), override=False)
+
+        for f in fields(self):
+            if f.name.startswith("_"):
+                continue
+            env_key = f"LLM_{f.name.upper()}"
+            env_val = os.getenv(env_key)
+            if env_val is None:
+                continue
+
+            current = getattr(self, f.name)
+            default = _DEFAULT_VALUES.get(f.name)
+            if current != default:
+                continue
+
+            origin_type = type(getattr(self, f.name))
+            parser = _VALUE_PARSERS.get(origin_type, str)
+            setattr(self, f.name, parser(env_val))
+
+        self._env_loaded = True
