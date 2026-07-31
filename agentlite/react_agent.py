@@ -9,6 +9,7 @@ from .config import Config
 from .llm import LLMClient
 from .message import Message, MessageRole
 from .tool_registry import ToolRegistry
+from .tool_response import ToolResponse
 
 
 def _safe_print(*args: Any, **kwargs: Any) -> None:
@@ -178,6 +179,10 @@ class ReActAgent(SimpleAgent):
                     if self.config.debug:
                         _safe_print(f"[Action] {name}({args})")
                     tool_resp = self.tool_registry.execute(name, **args)
+                    if tool_resp.is_success:
+                        trunc = self.truncator.truncate(name, tool_resp.text)
+                        if trunc.truncated:
+                            tool_resp = ToolResponse.partial(trunc.preview)
                     result_text = tool_resp.format_for_llm()
                     if self.config.debug:
                         _safe_print(f"[Observation] {result_text[:200]}")

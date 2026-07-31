@@ -9,6 +9,8 @@ from .llm import LLMClient
 from .memory import Memory
 from .message import Message, MessageRole
 from .tool_registry import ToolRegistry
+from .tool_response import ToolResponse
+from .truncator import ObservationTruncator
 
 
 def _safe_print(*args: Any, **kwargs: Any) -> None:
@@ -56,6 +58,7 @@ class SimpleAgent:
 
         self._system_message = Message.system(system_prompt)
         self.memory = Memory()
+        self.truncator = ObservationTruncator()
 
     def run(self, user_input: str) -> str:
         self.memory.build_compressible_messages(self.llm.chat)
@@ -105,8 +108,12 @@ class SimpleAgent:
             args = json.loads(tc["arguments"])
             if self.config.debug:
                 _safe_print(f"[Tool] {name}({args})")
-            response = self.tool_registry.execute(name, **args)
-            result_text = response.format_for_llm()
+            tool_resp = self.tool_registry.execute(name, **args)
+            if tool_resp.is_success:
+                trunc = self.truncator.truncate(name, tool_resp.text)
+                if trunc.truncated:
+                    tool_resp = ToolResponse.partial(trunc.preview)
+            result_text = tool_resp.format_for_llm()
             if self.config.debug:
                 _safe_print(f"[Tool Result] {result_text[:200]}")
             results.append(
