@@ -8,6 +8,7 @@ from .truncator import ObservationTruncator
 from .circuit_breaker import CircuitBreaker
 from .trace_logger import TraceLogger
 from .session_store import SessionStore
+from .tool_filter import ToolFilter, ReadOnlyFilter, FullAccessFilter, CustomFilter
 from .agent import SimpleAgent
 from .memory import Memory, TokenCounter
 from .react_agent import ReActAgent
@@ -19,6 +20,7 @@ __all__ = [
     "Tool", "CalculatorTool", "ToolParameter", "ToolRegistry",
     "ToolResponse", "ObservationTruncator", "CircuitBreaker",
     "TraceLogger", "SessionStore",
+    "ToolFilter", "ReadOnlyFilter", "FullAccessFilter", "CustomFilter",
     "SimpleAgent", "Memory", "TokenCounter",
     "ReActAgent", "ReflectionAgent", "PlanSolveAgent",
 ]

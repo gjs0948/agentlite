@@ -10,6 +10,7 @@ from .llm import LLMClient
 from .memory import Memory
 from .message import Message, MessageRole
 from .session_store import SessionStore
+from .tool_filter import ToolFilter
 from .tool_registry import ToolRegistry
 from .tool_response import ToolResponse
 from .trace_logger import TraceLogger
@@ -191,6 +192,30 @@ class SimpleAgent:
     @property
     def history(self) -> list[Message]:
         return self.memory.get_messages()
+
+    def run_as_subagent(self, task: str, tool_filter: ToolFilter | None = None) -> Message:
+        saved_tools: dict[str, object] = {}
+        if tool_filter and self.tool_registry:
+            allowed = tool_filter.filter(list(self.tool_registry._tools.keys()))
+            for name in list(self.tool_registry._tools.keys()):
+                if name not in allowed:
+                    saved_tools[name] = self.tool_registry._tools.pop(name)
+
+        saved_memory: list[Message] = []
+        saved_system = self._system_message
+        try:
+            saved_memory = list(self.memory._messages)
+            self.memory.clear()
+            self._system_message = Message.system(self.system_prompt)
+
+            result = self.run(task)
+
+            return Message.assistant(result)
+        finally:
+            self.memory._messages = saved_memory
+            self._system_message = saved_system
+            if tool_filter:
+                self.tool_registry._tools.update(saved_tools)
 
     async def arun(self, user_input: str) -> str:
         self.memory.build_compressible_messages(self.llm.chat)
