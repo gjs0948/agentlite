@@ -26,6 +26,8 @@ _DEFAULT_VALUES = {
     "temperature": 0.7,
     "max_tokens": 4096,
     "debug": False,
+    "trace_enabled": False,
+    "trace_dir": "traces",
 }
 
 _VALUE_PARSERS = {
@@ -44,6 +46,8 @@ class Config:
     temperature: float = _DEFAULT_VALUES["temperature"]
     max_tokens: int = _DEFAULT_VALUES["max_tokens"]
     debug: bool = _DEFAULT_VALUES["debug"]
+    trace_enabled: bool = _DEFAULT_VALUES["trace_enabled"]
+    trace_dir: str = _DEFAULT_VALUES["trace_dir"]
 
     _env_loaded: bool = field(default=False, init=False, repr=False)
 

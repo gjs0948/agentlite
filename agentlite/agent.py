@@ -10,6 +10,7 @@ from .memory import Memory
 from .message import Message, MessageRole
 from .tool_registry import ToolRegistry
 from .tool_response import ToolResponse
+from .trace_logger import TraceLogger
 from .truncator import ObservationTruncator
 
 
@@ -60,11 +61,21 @@ class SimpleAgent:
         self.memory = Memory()
         self.truncator = ObservationTruncator()
 
+    def _create_trace(self) -> TraceLogger | None:
+        if not self.config.trace_enabled:
+            return None
+        return TraceLogger(output_dir=self.config.trace_dir)
+
     def run(self, user_input: str) -> str:
         self.memory.build_compressible_messages(self.llm.chat)
 
         user_msg = Message.user(user_input)
         self.memory.add(user_msg)
+
+        trace = self._create_trace()
+        if trace:
+            trace.log_event("session_start", {"agent": self.name, "model": self.config.model})
+            trace.log_event("message_written", {"role": "user", "content": user_input})
 
         messages = self.memory.build_messages(self._system_message)
 
@@ -77,8 +88,14 @@ class SimpleAgent:
             else:
                 response = self.llm.chat_with_tools(messages)
 
+            if trace:
+                trace.log_event("model_output", {
+                    "content": response["content"][:500],
+                    "tool_calls": [tc["name"] for tc in response["tool_calls"]],
+                })
+
             if response["tool_calls"]:
-                tool_results = self._execute_tool_calls(response["tool_calls"])
+                tool_results = self._execute_tool_calls(response["tool_calls"], trace)
                 openai_tool_calls = _to_openai_tool_calls(response["tool_calls"])
                 assistant_msg = Message.assistant(
                     content=response["content"] or "",
@@ -93,14 +110,20 @@ class SimpleAgent:
             else:
                 final = response["content"]
                 self.memory.add(Message.assistant(final))
+                if trace:
+                    trace.log_event("session_end", {"status": "success", "answer_preview": final[:300]})
+                    trace.finalize()
                 return final
 
         final = self.llm.chat(messages)
         self.memory.add(Message.assistant(final))
+        if trace:
+            trace.log_event("session_end", {"status": "max_iterations", "answer_preview": final[:300]})
+            trace.finalize()
         return final
 
     def _execute_tool_calls(
-        self, tool_calls: list[dict]
+        self, tool_calls: list[dict], trace: TraceLogger | None = None
     ) -> list[Message]:
         results: list[Message] = []
         for tc in tool_calls:
@@ -108,6 +131,8 @@ class SimpleAgent:
             args = json.loads(tc["arguments"])
             if self.config.debug:
                 _safe_print(f"[Tool] {name}({args})")
+            if trace:
+                trace.log_event("tool_call", {"tool_name": name, "arguments": args})
             tool_resp = self.tool_registry.execute(name, **args)
             if tool_resp.is_success:
                 trunc = self.truncator.truncate(name, tool_resp.text)
@@ -116,6 +141,12 @@ class SimpleAgent:
             result_text = tool_resp.format_for_llm()
             if self.config.debug:
                 _safe_print(f"[Tool Result] {result_text[:200]}")
+            if trace:
+                trace.log_event("tool_result", {
+                    "tool_name": name,
+                    "status": tool_resp.status,
+                    "result_preview": result_text[:200],
+                })
             results.append(
                 Message.tool(
                     content=result_text,

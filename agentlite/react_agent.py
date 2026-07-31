@@ -10,6 +10,7 @@ from .llm import LLMClient
 from .message import Message, MessageRole
 from .tool_registry import ToolRegistry
 from .tool_response import ToolResponse
+from .trace_logger import TraceLogger
 
 
 def _safe_print(*args: Any, **kwargs: Any) -> None:
@@ -124,6 +125,11 @@ class ReActAgent(SimpleAgent):
         user_msg = Message.user(user_input)
         self.memory.add(user_msg)
 
+        trace = self._create_trace()
+        if trace:
+            trace.log_event("session_start", {"agent": self.name, "model": self.config.model})
+            trace.log_event("message_written", {"role": "user", "content": user_input})
+
         messages = self.memory.build_messages(self._system_message)
         tool_schemas = self._all_schemas()
 
@@ -133,9 +139,18 @@ class ReActAgent(SimpleAgent):
 
             response = self.llm.chat_with_tools(messages, tools=tool_schemas)
 
+            if trace:
+                trace.log_event("model_output", {
+                    "content": response["content"][:500],
+                    "tool_calls": [tc["name"] for tc in response["tool_calls"]],
+                })
+
             if not response["tool_calls"]:
                 final = response["content"]
                 self.memory.add(Message.assistant(final))
+                if trace:
+                    trace.log_event("session_end", {"status": "success", "answer_preview": final[:300]})
+                    trace.finalize()
                 return final
 
             openai_tool_calls = _to_openai_tool_calls(response["tool_calls"])
@@ -153,6 +168,8 @@ class ReActAgent(SimpleAgent):
                     had_thought = True
                     if self.config.debug:
                         _safe_print(f"[Thought] {reasoning[:200]}")
+                    if trace:
+                        trace.log_event("tool_call", {"tool_name": "thought", "reasoning": reasoning[:300]})
                     new_messages.append(
                         Message.tool(
                             content="Thought recorded.",
@@ -166,6 +183,10 @@ class ReActAgent(SimpleAgent):
                     answer = args.get("answer", "")
                     if self.config.debug:
                         _safe_print(f"[Finish] {answer[:200]}")
+                    if trace:
+                        trace.log_event("tool_call", {"tool_name": "finish", "answer_preview": answer[:300]})
+                        trace.log_event("session_end", {"status": "success", "answer_preview": answer[:300]})
+                        trace.finalize()
                     self.memory.add(Message.assistant(answer))
                     return answer
 
@@ -178,6 +199,8 @@ class ReActAgent(SimpleAgent):
                     args = json.loads(tc["arguments"])
                     if self.config.debug:
                         _safe_print(f"[Action] {name}({args})")
+                    if trace:
+                        trace.log_event("tool_call", {"tool_name": name, "arguments": args})
                     tool_resp = self.tool_registry.execute(name, **args)
                     if tool_resp.is_success:
                         trunc = self.truncator.truncate(name, tool_resp.text)
@@ -186,6 +209,12 @@ class ReActAgent(SimpleAgent):
                     result_text = tool_resp.format_for_llm()
                     if self.config.debug:
                         _safe_print(f"[Observation] {result_text[:200]}")
+                    if trace:
+                        trace.log_event("tool_result", {
+                            "tool_name": name,
+                            "status": tool_resp.status,
+                            "result_preview": result_text[:200],
+                        })
                     new_messages.append(
                         Message.tool(
                             content=result_text,
@@ -206,6 +235,9 @@ class ReActAgent(SimpleAgent):
 
         final = self.llm.chat(messages)
         self.memory.add(Message.assistant(final))
+        if trace:
+            trace.log_event("session_end", {"status": "max_steps", "answer_preview": final[:300]})
+            trace.finalize()
         return final
 
     def _all_schemas(self) -> list[dict]:
