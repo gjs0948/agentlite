@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-import json
 import math
 from abc import ABC, abstractmethod
 from typing import Any
+
+from .tool_response import ToolResponse
 
 
 class ToolParameter:
@@ -29,7 +30,7 @@ class Tool(ABC):
         ...
 
     @abstractmethod
-    def execute(self, **kwargs: Any) -> str:
+    def execute(self, **kwargs: Any) -> ToolResponse:
         ...
 
     def to_openai_schema(self) -> dict[str, Any]:
@@ -84,9 +85,9 @@ class CalculatorTool(Tool):
             )
         ]
 
-    def execute(self, expression: str) -> str:
+    def execute(self, expression: str) -> ToolResponse:
         try:
             result = eval(expression, {"__builtins__": {}}, self._SAFE_GLOBALS)
-            return str(result)
+            return ToolResponse.success(str(result))
         except Exception as e:
-            return f"Error evaluating expression: {e}"
+            return ToolResponse.error("EVAL_ERROR", f"Error evaluating expression: {e}")

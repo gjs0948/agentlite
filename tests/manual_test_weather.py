@@ -13,6 +13,7 @@ from agentlite import (
     Tool,
     ToolParameter,
     Config,
+    ToolResponse,
 )
 
 
@@ -33,7 +34,7 @@ class WeatherTool(Tool):
             )
         ]
 
-    def execute(self, city: str) -> str:
+    def execute(self, city: str) -> ToolResponse:
         city_clean = city.strip().replace("市", "")
         weather_map: dict[str, str] = {
             "北京": "sunny, 25°C, clear blue sky",
@@ -51,8 +52,8 @@ class WeatherTool(Tool):
         }
         weather = weather_map.get(city_clean)
         if weather is None:
-            return f"{city}: cloudy, 20°C, partly sunny"
-        return f"{city}: {weather}"
+            return ToolResponse.success(f"{city}: cloudy, 20°C, partly sunny")
+        return ToolResponse.success(f"{city}: {weather}")
 
 
 class TouristAttractionTool(Tool):
@@ -78,7 +79,7 @@ class TouristAttractionTool(Tool):
             ),
         ]
 
-    def execute(self, city: str, weather: str) -> str:
+    def execute(self, city: str, weather: str) -> ToolResponse:
         weather_lower = weather.lower()
         recommendations: list[str] = []
 
@@ -100,7 +101,7 @@ class TouristAttractionTool(Tool):
             recommendations.append("购物中心 (Shopping Mall)")
             recommendations.append("电影院 (Cinema)")
 
-        return (
+        return ToolResponse.success(
             f"根据{city}的天气({weather})，推荐以下出行地点:\n"
             + "\n".join(f"  - {r}" for r in recommendations)
         )
@@ -139,10 +140,10 @@ def main():
     )
 
     print("=" * 60)
-    print("Task: 请帮我查询北京天气并推荐出行计划")
+    print("Task: 请帮我查询上海天气并推荐出行计划")
     print("=" * 60)
 
-    result = agent.run("请帮我查询北京天气并推荐出行计划")
+    result = agent.run("请帮我查询上海天气并推荐出行计划")
     
     print("\n" + "=" * 60)
     print("Final Answer:")

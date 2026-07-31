@@ -4,6 +4,7 @@ import math
 import pytest
 from agentlite.tool import CalculatorTool, Tool, ToolParameter
 from agentlite.tool_registry import ToolRegistry
+from agentlite.tool_response import ToolResponse
 
 
 class MockTool(Tool):
@@ -16,8 +17,8 @@ class MockTool(Tool):
             ToolParameter(name="y", type="number", description="Second number", required=False),
         ]
 
-    def execute(self, x: float = 0, y: float = 0) -> str:
-        return f"{x + y}"
+    def execute(self, x: float = 0, y: float = 0) -> ToolResponse:
+        return ToolResponse.success(str(x + y))
 
 
 class TestTool:
@@ -30,6 +31,39 @@ class TestTool:
         assert "y" in func["parameters"]["properties"]
         assert "x" in func["parameters"]["required"]
         assert "y" not in func["parameters"]["required"]
+
+
+class TestToolResponse:
+    def test_success(self):
+        r = ToolResponse.success("ok", {"count": 5})
+        assert r.status == "success"
+        assert r.text == "ok"
+        assert r.data == {"count": 5}
+        assert r.is_success
+        assert not r.is_error
+
+    def test_partial(self):
+        r = ToolResponse.partial("truncated")
+        assert r.status == "partial"
+        assert r.is_partial
+
+    def test_error(self):
+        r = ToolResponse.error("TIMEOUT", "Connection failed")
+        assert r.status == "error"
+        assert r.is_error
+        assert r.error_info == {"code": "TIMEOUT", "message": "Connection failed"}
+
+    def test_format_for_llm_success(self):
+        r = ToolResponse.success("42")
+        assert r.format_for_llm() == "42"
+
+    def test_format_for_llm_error(self):
+        r = ToolResponse.error("EVAL_ERROR", "division by zero")
+        assert "[Error: EVAL_ERROR]" in r.format_for_llm()
+
+    def test_format_for_llm_partial(self):
+        r = ToolResponse.partial("truncated...")
+        assert "[Partial]" in r.format_for_llm()
 
 
 class TestCalculatorTool:
@@ -50,17 +84,20 @@ class TestCalculatorTool:
     def test_valid_expressions(self, expression, expected):
         calc = CalculatorTool()
         result = calc.execute(expression=expression)
-        assert result == expected
+        assert result.text == expected
+        assert result.is_success
 
     def test_invalid_expression(self):
         calc = CalculatorTool()
         result = calc.execute(expression="__import__('os').system('dir')")
-        assert result.startswith("Error")
+        assert result.is_error
+        assert "Error" in result.text
 
     def test_division_by_zero(self):
         calc = CalculatorTool()
         result = calc.execute(expression="1/0")
-        assert "Error" in result
+        assert result.is_error
+        assert "Error" in result.text
 
 
 class TestToolRegistry:
@@ -78,12 +115,15 @@ class TestToolRegistry:
         registry = ToolRegistry()
         registry.register(MockTool())
         result = registry.execute("mock_tool", x=5.0, y=3.0)
-        assert result == "8.0"
+        assert isinstance(result, ToolResponse)
+        assert result.text == "8.0"
+        assert result.is_success
 
     def test_execute_nonexistent_tool(self):
         registry = ToolRegistry()
         result = registry.execute("nonexistent")
-        assert "not found" in result
+        assert result.is_error
+        assert "not found" in result.text
 
     def test_contains(self):
         registry = ToolRegistry()

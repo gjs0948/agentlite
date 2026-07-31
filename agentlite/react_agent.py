@@ -177,7 +177,8 @@ class ReActAgent(SimpleAgent):
                     args = json.loads(tc["arguments"])
                     if self.config.debug:
                         _safe_print(f"[Action] {name}({args})")
-                    result_text = self.tool_registry.execute(name, **args)
+                    tool_resp = self.tool_registry.execute(name, **args)
+                    result_text = tool_resp.format_for_llm()
                     if self.config.debug:
                         _safe_print(f"[Observation] {result_text[:200]}")
                     new_messages.append(

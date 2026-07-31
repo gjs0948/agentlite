@@ -105,7 +105,8 @@ class SimpleAgent:
             args = json.loads(tc["arguments"])
             if self.config.debug:
                 _safe_print(f"[Tool] {name}({args})")
-            result_text = self.tool_registry.execute(name, **args)
+            response = self.tool_registry.execute(name, **args)
+            result_text = response.format_for_llm()
             if self.config.debug:
                 _safe_print(f"[Tool Result] {result_text[:200]}")
             results.append(

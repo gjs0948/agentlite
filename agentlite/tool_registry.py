@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from .tool import Tool
+from .tool_response import ToolResponse
 
 
 class ToolRegistry:
@@ -21,10 +22,10 @@ class ToolRegistry:
     def get_schemas(self) -> list[dict[str, Any]]:
         return [tool.to_openai_schema() for tool in self._tools.values()]
 
-    def execute(self, name: str, **kwargs: Any) -> str:
+    def execute(self, name: str, **kwargs: Any) -> ToolResponse:
         tool = self._tools.get(name)
         if tool is None:
-            return f"Tool '{name}' not found."
+            return ToolResponse.error("TOOL_NOT_FOUND", f"Tool '{name}' not found.")
         return tool.execute(**kwargs)
 
     def __contains__(self, name: str) -> bool:
