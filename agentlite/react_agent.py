@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import sys
 from typing import Any, Optional
@@ -234,6 +235,96 @@ class ReActAgent(SimpleAgent):
             messages.extend(new_messages)
 
         final = self.llm.chat(messages)
+        self.memory.add(Message.assistant(final))
+        if trace:
+            trace.log_event("session_end", {"status": "max_steps", "answer_preview": final[:300]})
+            trace.finalize()
+        return final
+
+    async def arun(self, user_input: str) -> str:
+        self.memory.build_compressible_messages(self.llm.chat)
+        self._thoughts.clear()
+
+        user_msg = Message.user(user_input)
+        self.memory.add(user_msg)
+
+        trace = self._create_trace()
+        if trace:
+            trace.log_event("session_start", {"agent": self.name, "model": self.config.model})
+            trace.log_event("message_written", {"role": "user", "content": user_input})
+
+        messages = self.memory.build_messages(self._system_message)
+        tool_schemas = self._all_schemas()
+
+        for step in range(self.max_steps):
+            response = await self.llm.achat_with_tools(messages, tools=tool_schemas)
+
+            if trace:
+                trace.log_event("model_output", {
+                    "content": response["content"][:500],
+                    "tool_calls": [tc["name"] for tc in response["tool_calls"]],
+                })
+
+            if not response["tool_calls"]:
+                final = response["content"]
+                self.memory.add(Message.assistant(final))
+                if trace:
+                    trace.log_event("session_end", {"status": "success", "answer_preview": final[:300]})
+                    trace.finalize()
+                return final
+
+            openai_tool_calls = _to_openai_tool_calls(response["tool_calls"])
+            new_messages: list[Message] = []
+            had_thought = False
+            user_calls: list[dict] = []
+
+            for tc in response["tool_calls"]:
+                name = tc["name"]
+                if name == self.THOUGHT_TOOL_NAME:
+                    args = json.loads(tc["arguments"])
+                    self._thoughts.append(args.get("reasoning", ""))
+                    had_thought = True
+                    new_messages.append(Message.tool(
+                        content="Thought recorded.", tool_call_id=tc["id"], name=self.THOUGHT_TOOL_NAME,
+                    ))
+                elif name == self.FINISH_TOOL_NAME:
+                    args = json.loads(tc["arguments"])
+                    answer = args.get("answer", "")
+                    if trace:
+                        trace.log_event("session_end", {"status": "success", "answer_preview": answer[:300]})
+                        trace.finalize()
+                    self.memory.add(Message.assistant(answer))
+                    return answer
+                else:
+                    user_calls.append(tc)
+
+            async def _run_user_tool(tc: dict) -> Message:
+                args = json.loads(tc["arguments"])
+                tool_resp = self.tool_registry.execute(tc["name"], **args)
+                if tool_resp.is_success:
+                    trunc = self.truncator.truncate(tc["name"], tool_resp.text)
+                    if trunc.truncated:
+                        tool_resp = ToolResponse.partial(trunc.preview)
+                return Message.tool(
+                    content=tool_resp.format_for_llm(),
+                    tool_call_id=tc["id"],
+                    name=tc["name"],
+                )
+
+            if user_calls:
+                task_results = await asyncio.gather(*[_run_user_tool(tc) for tc in user_calls])
+                new_messages.extend(task_results)
+
+            assistant_msg = Message.assistant(
+                content=response["content"] or "",
+                tool_calls=openai_tool_calls,
+            )
+            self.memory.add(assistant_msg)
+            messages.append(assistant_msg)
+            self.memory.add_messages(new_messages)
+            messages.extend(new_messages)
+
+        final = await self.llm.achat(messages)
         self.memory.add(Message.assistant(final))
         if trace:
             trace.log_event("session_end", {"status": "max_steps", "answer_preview": final[:300]})

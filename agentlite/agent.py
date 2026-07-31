@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import sys
 from typing import Any, Optional
@@ -190,3 +191,81 @@ class SimpleAgent:
     @property
     def history(self) -> list[Message]:
         return self.memory.get_messages()
+
+    async def arun(self, user_input: str) -> str:
+        self.memory.build_compressible_messages(self.llm.chat)
+
+        user_msg = Message.user(user_input)
+        self.memory.add(user_msg)
+
+        trace = self._create_trace()
+        if trace:
+            trace.log_event("session_start", {"agent": self.name, "model": self.config.model})
+            trace.log_event("message_written", {"role": "user", "content": user_input})
+
+        messages = self.memory.build_messages(self._system_message)
+
+        tool_schemas = self.tool_registry.get_schemas()
+        has_tools = len(tool_schemas) > 0
+
+        for _ in range(self.max_tool_iterations):
+            if has_tools:
+                response = await self.llm.achat_with_tools(messages, tools=tool_schemas)
+            else:
+                response = await self.llm.achat_with_tools(messages)
+
+            if trace:
+                trace.log_event("model_output", {
+                    "content": response["content"][:500],
+                    "tool_calls": [tc["name"] for tc in response["tool_calls"]],
+                })
+
+            if response["tool_calls"]:
+                tool_results = await self._aexecute_tool_calls(response["tool_calls"], trace)
+                openai_tool_calls = _to_openai_tool_calls(response["tool_calls"])
+                assistant_msg = Message.assistant(
+                    content=response["content"] or "",
+                    tool_calls=openai_tool_calls,
+                )
+                self.memory.add(assistant_msg)
+                messages.append(assistant_msg)
+
+                for tool_result in tool_results:
+                    self.memory.add(tool_result)
+                    messages.append(tool_result)
+            else:
+                final = response["content"]
+                self.memory.add(Message.assistant(final))
+                if trace:
+                    trace.log_event("session_end", {"status": "success", "answer_preview": final[:300]})
+                    trace.finalize()
+                return final
+
+        final = await self.llm.achat(messages)
+        self.memory.add(Message.assistant(final))
+        if trace:
+            trace.log_event("session_end", {"status": "max_iterations", "answer_preview": final[:300]})
+            trace.finalize()
+        return final
+
+    async def _aexecute_tool_calls(
+        self, tool_calls: list[dict], trace: TraceLogger | None = None
+    ) -> list[Message]:
+        results: list[Message] = []
+        for tc in tool_calls:
+            name = tc["name"]
+            args = json.loads(tc["arguments"])
+            if trace:
+                trace.log_event("tool_call", {"tool_name": name, "arguments": args})
+            tool_resp = self.tool_registry.execute(name, **args)
+            if tool_resp.is_success:
+                trunc = self.truncator.truncate(name, tool_resp.text)
+                if trunc.truncated:
+                    tool_resp = ToolResponse.partial(trunc.preview)
+            result_text = tool_resp.format_for_llm()
+            if trace:
+                trace.log_event("tool_result", {
+                    "tool_name": name, "status": tool_resp.status, "result_preview": result_text[:200],
+                })
+            results.append(Message.tool(content=result_text, tool_call_id=tc["id"], name=name))
+        return results
