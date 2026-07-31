@@ -7,6 +7,7 @@ from .tool_response import ToolResponse
 from .truncator import ObservationTruncator
 from .circuit_breaker import CircuitBreaker
 from .trace_logger import TraceLogger
+from .session_store import SessionStore
 from .agent import SimpleAgent
 from .memory import Memory, TokenCounter
 from .react_agent import ReActAgent
@@ -15,6 +16,6 @@ __all__ = [
     "Message", "MessageRole", "Config", "LLMClient",
     "Tool", "CalculatorTool", "ToolParameter", "ToolRegistry",
     "ToolResponse", "ObservationTruncator", "CircuitBreaker",
-    "TraceLogger",
+    "TraceLogger", "SessionStore",
     "SimpleAgent", "Memory", "TokenCounter", "ReActAgent",
 ]

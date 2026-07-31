@@ -8,6 +8,7 @@ from .config import Config
 from .llm import LLMClient
 from .memory import Memory
 from .message import Message, MessageRole
+from .session_store import SessionStore
 from .tool_registry import ToolRegistry
 from .tool_response import ToolResponse
 from .trace_logger import TraceLogger
@@ -60,6 +61,7 @@ class SimpleAgent:
         self._system_message = Message.system(system_prompt)
         self.memory = Memory()
         self.truncator = ObservationTruncator()
+        self.session_store = SessionStore()
 
     def _create_trace(self) -> TraceLogger | None:
         if not self.config.trace_enabled:
@@ -158,6 +160,32 @@ class SimpleAgent:
 
     def clear_history(self) -> None:
         self.memory.clear()
+
+    def save_session(self, session_name: str | None = None) -> str:
+        return self.session_store.save(
+            history=self.memory.get_messages(),
+            config=self.config,
+            session_name=session_name,
+        )
+
+    def load_session(self, path: str) -> bool:
+        data = self.session_store.load(path)
+        if data is None:
+            return False
+        warnings = self.session_store.check_config_consistency(data, self.config)
+        for w in warnings:
+            _safe_print(f"[Session Warning] {w}")
+        history_data = data.get("history", [])
+        self.memory.clear()
+        for mdict in history_data:
+            self.memory.add(Message(
+                role=mdict["role"],
+                content=mdict["content"],
+                name=mdict.get("name"),
+                tool_call_id=mdict.get("tool_call_id"),
+                tool_calls=mdict.get("tool_calls"),
+            ))
+        return True
 
     @property
     def history(self) -> list[Message]:

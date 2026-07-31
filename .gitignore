@@ -17,3 +17,6 @@ tool-output/
 
 # Trace logs
 traces/
+
+# Sessions
+sessions/
