@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
-from typing import Any, AsyncIterator, Optional
+from typing import Any, AsyncIterator, Iterator, Optional
 
 from .config import Config
 from .lifecycle import AgentEvent, EventType, LifecycleHook
@@ -73,6 +73,18 @@ class SimpleAgent:
         return TraceLogger(output_dir=self.config.trace_dir)
 
     def run(self, user_input: str) -> str:
+        try:
+            return self._run_impl(user_input)
+        except Exception:
+            if self.config.auto_save_session:
+                try:
+                    path = self.save_session(session_name="autosave")
+                    _safe_print(f"[AutoSave] session saved before error: {path}")
+                except Exception:
+                    pass
+            raise
+
+    def _run_impl(self, user_input: str) -> str:
         self.memory.build_compressible_messages(self.llm.chat)
 
         user_msg = Message.user(user_input)
@@ -98,6 +110,7 @@ class SimpleAgent:
                 trace.log_event("model_output", {
                     "content": response["content"][:500],
                     "tool_calls": [tc["name"] for tc in response["tool_calls"]],
+                    "usage": response.get("usage"),
                 })
 
             if response["tool_calls"]:
@@ -127,6 +140,45 @@ class SimpleAgent:
             trace.log_event("session_end", {"status": "max_iterations", "answer_preview": final[:300]})
             trace.finalize()
         return final
+
+    def run_stream(self, user_input: str) -> Iterator[str]:
+        """Sync streaming. Yields LLM content deltas as they arrive,
+        then the final answer as the last item."""
+        self.memory.build_compressible_messages(self.llm.chat)
+        user_msg = Message.user(user_input)
+        self.memory.add(user_msg)
+        messages = self.memory.build_messages(self._system_message)
+        tool_schemas = self.tool_registry.get_schemas()
+
+        for _ in range(self.max_tool_iterations):
+            response: dict[str, Any] = {"content": "", "tool_calls": []}
+            for ev in self.llm.stream_invoke(messages, tools=tool_schemas or None):
+                if ev["type"] == "delta":
+                    yield ev["content"]
+                else:
+                    response = ev
+
+            if response["tool_calls"]:
+                tool_results = self._execute_tool_calls(response["tool_calls"])
+                assistant_msg = Message.assistant(
+                    content=response["content"] or "",
+                    tool_calls=_to_openai_tool_calls(response["tool_calls"]),
+                )
+                self.memory.add(assistant_msg)
+                messages.append(assistant_msg)
+                for tool_result in tool_results:
+                    self.memory.add(tool_result)
+                    messages.append(tool_result)
+                continue
+
+            final = response["content"]
+            self.memory.add(Message.assistant(final))
+            yield final
+            return
+
+        final = self.llm.chat(messages)
+        self.memory.add(Message.assistant(final))
+        yield final
 
     def _execute_tool_calls(
         self, tool_calls: list[dict], trace: TraceLogger | None = None
@@ -283,6 +335,7 @@ class SimpleAgent:
                 trace.log_event("model_output", {
                     "content": response["content"][:500],
                     "tool_calls": [tc["name"] for tc in response["tool_calls"]],
+                    "usage": response.get("usage"),
                 })
 
             if response["tool_calls"]:

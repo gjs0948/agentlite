@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
-from typing import Any, AsyncIterator, Optional
+from typing import Any, AsyncIterator, Iterator, Optional
 
 from ..core.agent import SimpleAgent
 from ..core.config import Config
@@ -122,6 +122,18 @@ class ReActAgent(SimpleAgent):
             )
 
     def run(self, user_input: str) -> str:
+        try:
+            return self._run_impl(user_input)
+        except Exception:
+            if self.config.auto_save_session:
+                try:
+                    path = self.save_session(session_name="autosave")
+                    _safe_print(f"[AutoSave] session saved before error: {path}")
+                except Exception:
+                    pass
+            raise
+
+    def _run_impl(self, user_input: str) -> str:
         self.memory.build_compressible_messages(self.llm.chat)
         self._thoughts.clear()
 
@@ -146,6 +158,7 @@ class ReActAgent(SimpleAgent):
                 trace.log_event("model_output", {
                     "content": response["content"][:500],
                     "tool_calls": [tc["name"] for tc in response["tool_calls"]],
+                    "usage": response.get("usage"),
                 })
 
             if not response["tool_calls"]:
@@ -286,6 +299,7 @@ class ReActAgent(SimpleAgent):
                 trace.log_event("model_output", {
                     "content": response["content"][:500],
                     "tool_calls": [tc["name"] for tc in response["tool_calls"]],
+                    "usage": response.get("usage"),
                 })
 
             if not response["tool_calls"]:
@@ -353,6 +367,70 @@ class ReActAgent(SimpleAgent):
             trace.log_event("session_end", {"status": "max_steps", "answer_preview": final[:300]})
             trace.finalize()
         return final
+
+    def run_stream(self, user_input: str) -> Iterator[str]:
+        """Sync streaming. Yields reasoning/action/observation markers and
+        LLM content deltas, ending with the final answer."""
+        self.memory.build_compressible_messages(self.llm.chat)
+        self._thoughts.clear()
+        user_msg = Message.user(user_input)
+        self.memory.add(user_msg)
+        messages = self.memory.build_messages(self._system_message)
+        tool_schemas = self._all_schemas()
+
+        for _ in range(self.max_steps):
+            response: dict[str, Any] = {"content": "", "tool_calls": []}
+            for ev in self.llm.stream_invoke(messages, tools=tool_schemas):
+                if ev["type"] == "delta":
+                    yield ev["content"]
+                else:
+                    response = ev
+
+            if not response["tool_calls"]:
+                final = response["content"]
+                self.memory.add(Message.assistant(final))
+                yield final
+                return
+
+            new_messages: list[Message] = []
+            for tc in response["tool_calls"]:
+                name = tc["name"]
+                if name == self.THOUGHT_TOOL_NAME:
+                    args = json.loads(tc["arguments"])
+                    reasoning = args.get("reasoning", "")
+                    self._thoughts.append(reasoning)
+                    yield f"[Thought] {reasoning}"
+                    new_messages.append(Message.tool(content="Thought recorded.", tool_call_id=tc["id"], name=name))
+                elif name == self.FINISH_TOOL_NAME:
+                    args = json.loads(tc["arguments"])
+                    answer = args.get("answer", "")
+                    self.memory.add(Message.assistant(answer))
+                    yield answer
+                    return
+                else:
+                    args = json.loads(tc["arguments"])
+                    yield f"[Action] {name}({args})"
+                    tool_resp = self.tool_registry.execute(name, **args)
+                    if tool_resp.is_success:
+                        trunc = self.truncator.truncate(name, tool_resp.text)
+                        if trunc.truncated:
+                            tool_resp = ToolResponse.partial(trunc.preview)
+                    result_text = tool_resp.format_for_llm()
+                    yield f"[Observation] {result_text[:200]}"
+                    new_messages.append(Message.tool(content=result_text, tool_call_id=tc["id"], name=name))
+
+            assistant_msg = Message.assistant(
+                content=response["content"] or "",
+                tool_calls=_to_openai_tool_calls(response["tool_calls"]),
+            )
+            self.memory.add(assistant_msg)
+            messages.append(assistant_msg)
+            self.memory.add_messages(new_messages)
+            messages.extend(new_messages)
+
+        final = self.llm.chat(messages)
+        self.memory.add(Message.assistant(final))
+        yield final
 
     def _all_schemas(self) -> list[dict]:
         schemas = [self._THOUGHT_SCHEMA, self._FINISH_SCHEMA]

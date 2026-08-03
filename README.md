@@ -2,7 +2,7 @@
 
 从零构建的轻量级 Agent 框架 —— 学习 Agent 系统基本架构与设计模式的实验项目。
 
-参考 [HelloAgents](https://github.com/) 的架构设计，用最小的代码量（约 2000 行）覆盖 15+ 种设计模式与 4 种 Agent 范式。
+参考 [HelloAgents](https://github.com/datawhalechina/hello-agents) 的架构设计，用最小的代码量（约 2000 行）覆盖 15+ 种设计模式与 4 种 Agent 范式。
 
 ## 特性
 

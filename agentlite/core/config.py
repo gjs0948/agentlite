@@ -33,6 +33,10 @@ _DEFAULT_VALUES = {
     "enable_smart_compression": False,
     "summary_max_tokens": 800,
     "summary_temperature": 0.3,
+    "retry_attempts": 3,
+    "retry_backoff_seconds": 2.0,
+    "request_timeout": 60.0,
+    "auto_save_session": True,
 }
 
 _VALUE_PARSERS = {
@@ -58,6 +62,10 @@ class Config:
     enable_smart_compression: bool = _DEFAULT_VALUES["enable_smart_compression"]
     summary_max_tokens: int = _DEFAULT_VALUES["summary_max_tokens"]
     summary_temperature: float = _DEFAULT_VALUES["summary_temperature"]
+    retry_attempts: int = _DEFAULT_VALUES["retry_attempts"]
+    retry_backoff_seconds: float = _DEFAULT_VALUES["retry_backoff_seconds"]
+    request_timeout: float = _DEFAULT_VALUES["request_timeout"]
+    auto_save_session: bool = _DEFAULT_VALUES["auto_save_session"]
 
     _env_loaded: bool = field(default=False, init=False, repr=False)
 
