@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import sys
 from typing import Any, AsyncIterator, Iterator, Optional
 
 from .config import Config
 from .lifecycle import AgentEvent, EventType, LifecycleHook
 from .llm import LLMClient
+from .logging import get_logger, setup_logging
 from .message import Message, MessageRole
 from .session_store import SessionStore
 from .streaming import StreamEvent, StreamEventType
@@ -66,6 +68,11 @@ class SimpleAgent:
         self.memory = Memory(smart_compression=self.config.enable_smart_compression)
         self.truncator = ObservationTruncator()
         self.session_store = SessionStore()
+        setup_logging(
+            level=logging.DEBUG if self.config.debug else logging.INFO,
+            log_file=self.config.log_file,
+        )
+        self._log = get_logger(f"agentlite.{self.name}")
 
     def _create_trace(self) -> TraceLogger | None:
         if not self.config.trace_enabled:
@@ -79,7 +86,7 @@ class SimpleAgent:
             if self.config.auto_save_session:
                 try:
                     path = self.save_session(session_name="autosave")
-                    _safe_print(f"[AutoSave] session saved before error: {path}")
+                    self._log.warning("Session auto-saved before error: %s", path)
                 except Exception:
                     pass
             raise
@@ -187,8 +194,7 @@ class SimpleAgent:
         for tc in tool_calls:
             name = tc["name"]
             args = json.loads(tc["arguments"])
-            if self.config.debug:
-                _safe_print(f"[Tool] {name}({args})")
+            self._log.debug("[Tool] %s(%s)", name, args)
             if trace:
                 trace.log_event("tool_call", {"tool_name": name, "arguments": args})
             tool_resp = self.tool_registry.execute(name, **args)
@@ -197,8 +203,7 @@ class SimpleAgent:
                 if trunc.truncated:
                     tool_resp = ToolResponse.partial(trunc.preview)
             result_text = tool_resp.format_for_llm()
-            if self.config.debug:
-                _safe_print(f"[Tool Result] {result_text[:200]}")
+            self._log.debug("[Tool Result] %s", result_text[:200])
             if trace:
                 trace.log_event("tool_result", {
                     "tool_name": name,
@@ -230,7 +235,7 @@ class SimpleAgent:
             return False
         warnings = self.session_store.check_config_consistency(data, self.config)
         for w in warnings:
-            _safe_print(f"[Session Warning] {w}")
+            self._log.warning("Session warning: %s", w)
         history_data = data.get("history", [])
         self.memory.clear()
         for mdict in history_data:
@@ -286,9 +291,9 @@ class SimpleAgent:
                 timeout=self.config.hook_timeout_seconds,
             )
         except asyncio.TimeoutError:
-            _safe_print(f"[Hook Timeout] {event_type.value} exceeded {self.config.hook_timeout_seconds}s")
+            self._log.warning("Hook %s timed out after %ss", event_type.value, self.config.hook_timeout_seconds)
         except Exception as e:
-            _safe_print(f"[Hook Error] {event_type.value}: {e}")
+            self._log.warning("Hook %s error: %s", event_type.value, e)
 
     async def arun(
         self,

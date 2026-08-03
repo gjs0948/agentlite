@@ -81,7 +81,9 @@ class TestSimpleAgent:
             assert mock_llm.chat.called
             assert result == "Forced final answer."
 
-    def test_debug_mode_output(self, capsys):
+    def test_debug_mode_output(self, caplog):
+        import logging
+        caplog.set_level(logging.DEBUG, logger="agentlite")
         with patch("agentlite.core.agent.LLMClient") as mock_llm_cls:
             mock_llm = MagicMock()
             mock_llm.chat_with_tools.side_effect = [
@@ -105,9 +107,8 @@ class TestSimpleAgent:
             )
             agent.run("2+2")
 
-            captured = capsys.readouterr()
-            assert "[Tool]" in captured.out
-            assert "[Tool Result]" in captured.out
+            assert "[Tool] calculator" in caplog.text
+            assert "[Tool Result] 4" in caplog.text
 
     def test_clear_history(self):
         with patch("agentlite.core.agent.LLMClient") as mock_llm_cls:

@@ -128,7 +128,7 @@ class ReActAgent(SimpleAgent):
             if self.config.auto_save_session:
                 try:
                     path = self.save_session(session_name="autosave")
-                    _safe_print(f"[AutoSave] session saved before error: {path}")
+                    self._log.warning("Session auto-saved before error: %s", path)
                 except Exception:
                     pass
             raise
@@ -150,7 +150,7 @@ class ReActAgent(SimpleAgent):
 
         for step in range(self.max_steps):
             if self.config.debug:
-                _safe_print(f"\n--- Step {step + 1}/{self.max_steps} ---")
+                self._log.debug("--- Step %s/%s ---", step + 1, self.max_steps)
 
             response = self.llm.chat_with_tools(messages, tools=tool_schemas)
 
@@ -183,7 +183,7 @@ class ReActAgent(SimpleAgent):
                     self._thoughts.append(reasoning)
                     had_thought = True
                     if self.config.debug:
-                        _safe_print(f"[Thought] {reasoning[:200]}")
+                        self._log.debug("[Thought] %s", reasoning[:200])
                     if trace:
                         trace.log_event("tool_call", {"tool_name": "thought", "reasoning": reasoning[:300]})
                     new_messages.append(
@@ -198,7 +198,7 @@ class ReActAgent(SimpleAgent):
                     args = json.loads(tc["arguments"])
                     answer = args.get("answer", "")
                     if self.config.debug:
-                        _safe_print(f"[Finish] {answer[:200]}")
+                        self._log.debug("[Finish] %s", answer[:200])
                     if trace:
                         trace.log_event("tool_call", {"tool_name": "finish", "answer_preview": answer[:300]})
                         trace.log_event("session_end", {"status": "success", "answer_preview": answer[:300]})
@@ -211,10 +211,10 @@ class ReActAgent(SimpleAgent):
                         auto_reasoning = f"I need to call {name} to help answer the user's question."
                         self._thoughts.append(auto_reasoning)
                         if self.config.debug:
-                            _safe_print(f"[Thought] {auto_reasoning}")
+                            self._log.debug("[Thought] %s", auto_reasoning)
                     args = json.loads(tc["arguments"])
                     if self.config.debug:
-                        _safe_print(f"[Action] {name}({args})")
+                        self._log.debug("[Action] %s(%s)", name, args)
                     if trace:
                         trace.log_event("tool_call", {"tool_name": name, "arguments": args})
                     tool_resp = self.tool_registry.execute(name, **args)
@@ -224,7 +224,7 @@ class ReActAgent(SimpleAgent):
                             tool_resp = ToolResponse.partial(trunc.preview)
                     result_text = tool_resp.format_for_llm()
                     if self.config.debug:
-                        _safe_print(f"[Observation] {result_text[:200]}")
+                        self._log.debug("[Observation] %s", result_text[:200])
                     if trace:
                         trace.log_event("tool_result", {
                             "tool_name": name,
