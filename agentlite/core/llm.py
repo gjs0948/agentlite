@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import time
 from typing import Any, AsyncIterator, Callable, Iterator
 
 import openai
 from openai import AsyncOpenAI, OpenAI
 
+from .adapters import BaseAdapter, create_adapter
 from .config import Config
 from .message import Message
 
@@ -23,6 +25,9 @@ _RETRYABLE_EXCEPTIONS = (
 class LLMClient:
     def __init__(self, config: Config | None = None) -> None:
         self.config = config or Config()
+        self._adapter: BaseAdapter | None = create_adapter(self.config)
+        if self._adapter is not None:
+            return
         common = dict(
             api_key=self.config.api_key,
             base_url=self.config.base_url,
@@ -65,6 +70,9 @@ class LLMClient:
     # ---------- sync ----------
 
     def chat(self, messages: list[Message]) -> str:
+        if self._adapter is not None:
+            return self._adapter.chat(messages)
+
         def _call() -> Any:
             return self._client.chat.completions.create(
                 model=self.config.model,
@@ -80,7 +88,11 @@ class LLMClient:
         self,
         messages: list[Message],
         tools: list[dict[str, Any]] | None = None,
+        tool_choice: str | dict[str, Any] | None = None,
     ) -> dict[str, Any]:
+        if self._adapter is not None:
+            return self._adapter.chat_with_tools(messages, tools=tools, tool_choice=tool_choice)
+
         def _call() -> Any:
             return self._client.chat.completions.create(
                 model=self.config.model,
@@ -88,9 +100,33 @@ class LLMClient:
                 temperature=self.config.temperature,
                 max_tokens=self.config.max_tokens,
                 **({"tools": tools} if tools else {}),
+                **({"tool_choice": tool_choice} if tool_choice else {}),
             )
 
         return _extract_response(self._retry(_call), self._is_thinking_model(self.config.model))
+
+    def chat_json(
+        self,
+        messages: list[Message],
+        instruction: str = "Respond with a single valid JSON object only.",
+    ) -> dict[str, Any]:
+        """Structured output: forces the model to return JSON (native on OpenAI)."""
+        msgs = messages + [Message.system(instruction)]
+        if self._adapter is not None:
+            return json.loads(self._adapter.chat(msgs))
+
+        def _call() -> Any:
+            return self._client.chat.completions.create(
+                model=self.config.model,
+                messages=[m.to_dict() for m in msgs],
+                temperature=0.1,
+                max_tokens=self.config.max_tokens,
+                response_format={"type": "json_object"},
+            )
+
+        response = self._retry(_call)
+        content = response.choices[0].message.content or "{}"
+        return json.loads(content)
 
     def stream_invoke(
         self,
@@ -100,6 +136,10 @@ class LLMClient:
         """Sync streaming. Yields {'type': 'delta', 'content': str} per chunk,
         {'type': 'thinking', 'content': str} for reasoning (thinking models),
         then a final {'type': 'done', 'content', 'tool_calls', 'usage'} event."""
+        if self._adapter is not None:
+            yield from self._adapter.stream_invoke(messages, tools=tools)
+            return
+
         stream = self._retry(lambda: self._client.chat.completions.create(
             model=self.config.model,
             messages=[m.to_dict() for m in messages],
@@ -154,6 +194,9 @@ class LLMClient:
     # ---------- async ----------
 
     async def achat(self, messages: list[Message]) -> str:
+        if self._adapter is not None:
+            return await self._adapter.achat(messages)
+
         async def _call() -> Any:
             return await self._async_client.chat.completions.create(
                 model=self.config.model,
@@ -169,7 +212,11 @@ class LLMClient:
         self,
         messages: list[Message],
         tools: list[dict[str, Any]] | None = None,
+        tool_choice: str | dict[str, Any] | None = None,
     ) -> dict[str, Any]:
+        if self._adapter is not None:
+            return await self._adapter.achat_with_tools(messages, tools=tools, tool_choice=tool_choice)
+
         async def _call() -> Any:
             return await self._async_client.chat.completions.create(
                 model=self.config.model,
@@ -177,9 +224,31 @@ class LLMClient:
                 temperature=self.config.temperature,
                 max_tokens=self.config.max_tokens,
                 **({"tools": tools} if tools else {}),
+                **({"tool_choice": tool_choice} if tool_choice else {}),
             )
 
         return _extract_response(await self._aretry(_call), self._is_thinking_model(self.config.model))
+
+    async def achat_json(
+        self,
+        messages: list[Message],
+        instruction: str = "Respond with a single valid JSON object only.",
+    ) -> dict[str, Any]:
+        msgs = messages + [Message.system(instruction)]
+        if self._adapter is not None:
+            return json.loads(await self._adapter.achat(msgs))
+
+        async def _call() -> Any:
+            return await self._async_client.chat.completions.create(
+                model=self.config.model,
+                messages=[m.to_dict() for m in msgs],
+                temperature=0.1,
+                max_tokens=self.config.max_tokens,
+                response_format={"type": "json_object"},
+            )
+
+        response = await self._aretry(_call)
+        return json.loads(response.choices[0].message.content or "{}")
 
     async def astream_invoke(
         self,
@@ -188,6 +257,11 @@ class LLMClient:
     ) -> AsyncIterator[dict[str, Any]]:
         """Async streaming. Yields {'type': 'delta'|'thinking', 'content': str} chunks,
         then a final {'type': 'done', 'content', 'tool_calls', 'usage'} event."""
+        if self._adapter is not None:
+            async for ev in self._adapter.astream_invoke(messages, tools=tools):
+                yield ev
+            return
+
         stream = await self._aretry(lambda: self._async_client.chat.completions.create(
             model=self.config.model,
             messages=[m.to_dict() for m in messages],

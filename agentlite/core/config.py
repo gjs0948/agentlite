@@ -37,6 +37,8 @@ _DEFAULT_VALUES = {
     "retry_backoff_seconds": 2.0,
     "request_timeout": 60.0,
     "auto_save_session": True,
+    "provider": "openai",
+    "log_file": "",
 }
 
 _VALUE_PARSERS = {
@@ -66,6 +68,8 @@ class Config:
     retry_backoff_seconds: float = _DEFAULT_VALUES["retry_backoff_seconds"]
     request_timeout: float = _DEFAULT_VALUES["request_timeout"]
     auto_save_session: bool = _DEFAULT_VALUES["auto_save_session"]
+    provider: str = _DEFAULT_VALUES["provider"]
+    log_file: str = _DEFAULT_VALUES["log_file"]
 
     _env_loaded: bool = field(default=False, init=False, repr=False)
 

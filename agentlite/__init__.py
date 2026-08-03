@@ -15,6 +15,7 @@ from .context.truncator import ObservationTruncator
 from .agents.react_agent import ReActAgent
 from .agents.reflection_agent import ReflectionAgent
 from .agents.plan_solve_agent import PlanSolveAgent
+from .agents.factory import create_agent, default_subagent_factory
 
 __all__ = [
     "Message", "MessageRole", "Config", "LLMClient",
@@ -24,4 +25,5 @@ __all__ = [
     "ObservationTruncator", "Memory", "TokenCounter",
     "TraceLogger", "SessionStore",
     "SimpleAgent", "ReActAgent", "ReflectionAgent", "PlanSolveAgent",
+    "create_agent", "default_subagent_factory",
 ]
