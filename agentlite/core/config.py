@@ -30,6 +30,9 @@ _DEFAULT_VALUES = {
     "trace_dir": "traces",
     "hook_timeout_seconds": 5.0,
     "max_concurrent_tools": 3,
+    "enable_smart_compression": False,
+    "summary_max_tokens": 800,
+    "summary_temperature": 0.3,
 }
 
 _VALUE_PARSERS = {
@@ -52,6 +55,9 @@ class Config:
     trace_dir: str = _DEFAULT_VALUES["trace_dir"]
     hook_timeout_seconds: float = _DEFAULT_VALUES["hook_timeout_seconds"]
     max_concurrent_tools: int = _DEFAULT_VALUES["max_concurrent_tools"]
+    enable_smart_compression: bool = _DEFAULT_VALUES["enable_smart_compression"]
+    summary_max_tokens: int = _DEFAULT_VALUES["summary_max_tokens"]
+    summary_temperature: float = _DEFAULT_VALUES["summary_temperature"]
 
     _env_loaded: bool = field(default=False, init=False, repr=False)
 

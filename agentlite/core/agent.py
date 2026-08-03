@@ -63,7 +63,7 @@ class SimpleAgent:
         self.max_tool_iterations = max_tool_iterations
 
         self._system_message = Message.system(system_prompt)
-        self.memory = Memory()
+        self.memory = Memory(smart_compression=self.config.enable_smart_compression)
         self.truncator = ObservationTruncator()
         self.session_store = SessionStore()
 

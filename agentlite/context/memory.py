@@ -10,12 +10,14 @@ class Memory:
         max_tokens: int = 100_000,
         compression_threshold: float = 0.8,
         min_retain_rounds: int = 5,
+        smart_compression: bool = False,
     ) -> None:
         self._messages: list[Message] = []
         self._summary: str = ""
         self.max_tokens = max_tokens
         self.compression_threshold = compression_threshold
         self.min_retain_rounds = min_retain_rounds
+        self.smart_compression = smart_compression
         self._user_indices: list[int] = []
         self._token_counter = TokenCounter()
 
@@ -75,11 +77,22 @@ class Memory:
         conversation = "\n".join(
             f"{m.role}: {m.content}" for m in messages
         )
-        prompt = (
-            "Summarize the following conversation in 2-3 sentences, "
-            "capturing key topics, decisions, and context:\n\n"
-            f"{conversation}\n\nSummary:"
-        )
+        if self.smart_compression:
+            prompt = (
+                "请将以下对话压缩为结构化中文摘要，覆盖五个方面：\n"
+                "1. 任务目标 (task goals)\n"
+                "2. 关键决策 (key decisions)\n"
+                "3. 已完成事项 (completed items)\n"
+                "4. 待办事项 (pending items)\n"
+                "5. 重要发现 (important findings)\n\n"
+                f"对话内容:\n{conversation}\n\n摘要:"
+            )
+        else:
+            prompt = (
+                "Summarize the following conversation in 2-3 sentences, "
+                "capturing key topics, decisions, and context:\n\n"
+                f"{conversation}\n\nSummary:"
+            )
         try:
             result = llm_chat_fn([Message.user(prompt)])
             return result
