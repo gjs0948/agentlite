@@ -2,7 +2,6 @@ import os
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-import pytest
 from agentlite.core.config import Config
 
 
@@ -31,11 +30,13 @@ class TestConfig:
             with open(env_path, "w") as f:
                 f.write("LLM_MODEL=gpt-4o\nLLM_API_KEY=sk-test\n")
 
-            with patch.dict(os.environ, {}, clear=True):
-                with patch("agentlite.core.config.Path.cwd", return_value=tmpdir):
-                    cfg = Config()
-                    assert cfg.model == "gpt-4o"
-                    assert cfg.api_key == "sk-test"
+            with (
+                patch.dict(os.environ, {}, clear=True),
+                patch("agentlite.core.config.Path.cwd", return_value=tmpdir),
+            ):
+                cfg = Config()
+                assert cfg.model == "gpt-4o"
+                assert cfg.api_key == "sk-test"
 
     def test_env_does_not_override_explicit(self):
         with TemporaryDirectory() as tmpdir:
@@ -43,10 +44,12 @@ class TestConfig:
             with open(env_path, "w") as f:
                 f.write("LLM_MODEL=gpt-4o\n")
 
-            with patch.dict(os.environ, {}, clear=True):
-                with patch("agentlite.core.config.Path.cwd", return_value=tmpdir):
-                    cfg = Config(model="my-model")
-                    assert cfg.model == "my-model"
+            with (
+                patch.dict(os.environ, {}, clear=True),
+                patch("agentlite.core.config.Path.cwd", return_value=tmpdir),
+            ):
+                cfg = Config(model="my-model")
+                assert cfg.model == "my-model"
 
     def test_bool_env_parsing(self):
         with TemporaryDirectory() as tmpdir:
@@ -54,7 +57,9 @@ class TestConfig:
             with open(env_path, "w") as f:
                 f.write("LLM_DEBUG=true\n")
 
-            with patch.dict(os.environ, {}, clear=True):
-                with patch("agentlite.core.config.Path.cwd", return_value=tmpdir):
-                    cfg = Config()
-                    assert cfg.debug is True
+            with (
+                patch.dict(os.environ, {}, clear=True),
+                patch("agentlite.core.config.Path.cwd", return_value=tmpdir),
+            ):
+                cfg = Config()
+                assert cfg.debug is True

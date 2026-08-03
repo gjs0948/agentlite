@@ -3,7 +3,8 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from typing import Any, AsyncIterator, Callable, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
+from typing import Any
 
 from .config import Config
 from .message import Message, MessageRole
@@ -67,6 +68,7 @@ class BaseAdapter:
 
     async def astream_invoke(self, messages: list[Message], tools=None) -> AsyncIterator[dict[str, Any]]:
         raise NotImplementedError
+        yield {}  # pragma: no cover - makes this an async generator
 
 
 class AnthropicAdapter(BaseAdapter):
@@ -289,7 +291,8 @@ class GeminiAdapter(BaseAdapter):
                     })
                 converted.append({"role": "model", "parts": parts})
             else:
-                converted.append({"role": "user" if m.role == MessageRole.USER else "model", "parts": [{"text": m.content}]})
+                role = "user" if m.role == MessageRole.USER else "model"
+                converted.append({"role": role, "parts": [{"text": m.content}]})
         return converted
 
     def _to_tool_schema(self, tools: list[dict]) -> list[dict]:

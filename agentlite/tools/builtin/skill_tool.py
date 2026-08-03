@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+from ...skills.loader import SkillLoader
 from ..base import Tool, ToolParameter
 from ..response import ToolResponse
-from ...skills.loader import SkillLoader
 
 
 class SkillTool(Tool):
@@ -21,7 +21,7 @@ class SkillTool(Tool):
             ToolParameter(name="skill", type="string", description="The skill name to load."),
         ]
 
-    def execute(self, skill: str) -> ToolResponse:
+    def execute(self, skill: str) -> ToolResponse:  # type: ignore[override]
         loaded = self.skill_loader.get_skill(skill)
         if loaded is None:
             return ToolResponse.error(

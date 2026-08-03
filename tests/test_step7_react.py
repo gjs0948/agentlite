@@ -1,8 +1,7 @@
 from unittest.mock import MagicMock, patch
 
-import pytest
-from agentlite.core.config import Config
 from agentlite.agents.react_agent import ReActAgent
+from agentlite.core.config import Config
 from agentlite.tools.builtin.calculator import CalculatorTool
 from agentlite.tools.registry import ToolRegistry
 

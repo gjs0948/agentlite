@@ -2,8 +2,7 @@ import json
 import os
 from tempfile import TemporaryDirectory
 
-import pytest
-from agentlite.context.truncator import ObservationTruncator, TruncationResult
+from agentlite.context.truncator import ObservationTruncator
 
 
 class TestObservationTruncator:

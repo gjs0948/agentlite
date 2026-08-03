@@ -8,7 +8,10 @@ from ..response import ToolResponse
 
 class CalculatorTool(Tool):
     name = "calculator"
-    description = "Evaluate a mathematical expression. Supports +, -, *, /, **, %, //, and math functions (sqrt, sin, cos, log, etc.)."
+    description = (
+        "Evaluate a mathematical expression. Supports +, -, *, /, **, %, //, "
+        "and math functions (sqrt, sin, cos, log, etc.)."
+    )
 
     _SAFE_GLOBALS = {
         "__builtins__": {},
@@ -31,7 +34,7 @@ class CalculatorTool(Tool):
             )
         ]
 
-    def execute(self, expression: str) -> ToolResponse:
+    def execute(self, expression: str) -> ToolResponse:  # type: ignore[override]
         try:
             result = eval(expression, {"__builtins__": {}}, self._SAFE_GLOBALS)
             return ToolResponse.success(str(result))

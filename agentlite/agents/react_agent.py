@@ -3,15 +3,15 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
-from typing import Any, AsyncIterator, Iterator, Optional
+from collections.abc import AsyncIterator, Iterator
+from typing import Any
 
 from ..core.agent import SimpleAgent
 from ..core.config import Config
 from ..core.lifecycle import EventType, LifecycleHook
 from ..core.llm import LLMClient
-from ..core.message import Message, MessageRole
+from ..core.message import Message
 from ..core.streaming import StreamEvent, StreamEventType
-from ..core.trace_logger import TraceLogger
 from ..tools.registry import ToolRegistry
 from ..tools.response import ToolResponse
 
@@ -171,7 +171,6 @@ class ReActAgent(SimpleAgent):
 
             openai_tool_calls = _to_openai_tool_calls(response["tool_calls"])
             new_messages: list[Message] = []
-            handled_finish = False
             had_thought = False
 
             for tc in response["tool_calls"]:
@@ -312,7 +311,6 @@ class ReActAgent(SimpleAgent):
 
             openai_tool_calls = _to_openai_tool_calls(response["tool_calls"])
             new_messages: list[Message] = []
-            had_thought = False
             user_calls: list[dict] = []
 
             for tc in response["tool_calls"]:
@@ -320,7 +318,6 @@ class ReActAgent(SimpleAgent):
                 if name == self.THOUGHT_TOOL_NAME:
                     args = json.loads(tc["arguments"])
                     self._thoughts.append(args.get("reasoning", ""))
-                    had_thought = True
                     new_messages.append(Message.tool(
                         content="Thought recorded.", tool_call_id=tc["id"], name=self.THOUGHT_TOOL_NAME,
                     ))

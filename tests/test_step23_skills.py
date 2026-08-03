@@ -1,10 +1,8 @@
-from tempfile import TemporaryDirectory
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
-import pytest
 from agentlite.skills.loader import SkillLoader
 from agentlite.tools.builtin.skill_tool import SkillTool
-
 
 SKILL_MD = """---
 name: pdf-processing

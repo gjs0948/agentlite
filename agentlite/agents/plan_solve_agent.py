@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-from typing import Optional
 
 from ..core.agent import SimpleAgent
 from ..core.config import Config

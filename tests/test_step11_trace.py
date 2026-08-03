@@ -2,7 +2,6 @@ import json
 import os
 from tempfile import TemporaryDirectory
 
-import pytest
 from agentlite.core.trace_logger import TraceLogger
 
 
@@ -50,7 +49,7 @@ class TestTraceLogger:
                 pass
             with open(logger._jsonl_path) as f:
                 lines = f.readlines()
-                events = [json.loads(l) for l in lines]
+                events = [json.loads(line) for line in lines]
                 assert any(e["event"] == "error" for e in events)
 
     def test_stats_computation(self):

@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import time
-from typing import Any, Callable
+from collections.abc import Callable
 
-from ..base import Tool, ToolParameter
-from ..response import ToolResponse
-from ..filter import FullAccessFilter, ReadOnlyFilter, ToolFilter
 from ...core.agent import SimpleAgent
+from ..base import Tool, ToolParameter
+from ..filter import FullAccessFilter, ReadOnlyFilter, ToolFilter
+from ..response import ToolResponse
 
 
 class TaskTool(Tool):
@@ -60,7 +60,7 @@ class TaskTool(Tool):
             return FullAccessFilter()
         return None
 
-    def execute(
+    def execute(  # type: ignore[override]
         self,
         task: str,
         agent_type: str = "react",

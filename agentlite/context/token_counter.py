@@ -7,7 +7,7 @@ from ..core.message import Message
 try:
     import tiktoken
 except ImportError:
-    tiktoken = None
+    tiktoken = None  # type: ignore[assignment]
 
 
 class TokenCounter:

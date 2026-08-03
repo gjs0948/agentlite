@@ -1,10 +1,11 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
+
 from agentlite.core.agent import SimpleAgent
 from agentlite.core.config import Config
 from agentlite.core.llm import LLMClient
-from agentlite.core.message import Message, MessageRole
+from agentlite.core.message import MessageRole
 from agentlite.tools.builtin.calculator import CalculatorTool
 from agentlite.tools.registry import ToolRegistry
 

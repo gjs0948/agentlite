@@ -1,9 +1,11 @@
+# mypy: disable-error-code="call-overload,arg-type,misc"
 from __future__ import annotations
 
 import asyncio
 import json
 import time
-from typing import Any, AsyncIterator, Callable, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
+from typing import Any
 
 import openai
 from openai import AsyncOpenAI, OpenAI
@@ -28,14 +30,18 @@ class LLMClient:
         self._adapter: BaseAdapter | None = create_adapter(self.config)
         if self._adapter is not None:
             return
-        common = dict(
+        self._client = OpenAI(
             api_key=self.config.api_key,
             base_url=self.config.base_url,
             timeout=self.config.request_timeout,
             max_retries=0,  # our own retry logic controls retries
         )
-        self._client = OpenAI(**common)
-        self._async_client = AsyncOpenAI(**common)
+        self._async_client = AsyncOpenAI(
+            api_key=self.config.api_key,
+            base_url=self.config.base_url,
+            timeout=self.config.request_timeout,
+            max_retries=0,
+        )
 
     def _is_thinking_model(self, model: str) -> bool:
         model_lower = model.lower()
@@ -99,8 +105,8 @@ class LLMClient:
                 messages=[m.to_dict() for m in messages],
                 temperature=self.config.temperature,
                 max_tokens=self.config.max_tokens,
-                **({"tools": tools} if tools else {}),
-                **({"tool_choice": tool_choice} if tool_choice else {}),
+                tools=tools,
+                tool_choice=tool_choice,
             )
 
         return _extract_response(self._retry(_call), self._is_thinking_model(self.config.model))
@@ -146,7 +152,7 @@ class LLMClient:
             temperature=self.config.temperature,
             max_tokens=self.config.max_tokens,
             stream=True,
-            **({"tools": tools} if tools else {}),
+            tools=tools,
         ))
 
         full_content = ""
@@ -223,8 +229,8 @@ class LLMClient:
                 messages=[m.to_dict() for m in messages],
                 temperature=self.config.temperature,
                 max_tokens=self.config.max_tokens,
-                **({"tools": tools} if tools else {}),
-                **({"tool_choice": tool_choice} if tool_choice else {}),
+                tools=tools,
+                tool_choice=tool_choice,
             )
 
         return _extract_response(await self._aretry(_call), self._is_thinking_model(self.config.model))
@@ -268,7 +274,7 @@ class LLMClient:
             temperature=self.config.temperature,
             max_tokens=self.config.max_tokens,
             stream=True,
-            **({"tools": tools} if tools else {}),
+            tools=tools,
         ))
 
         full_content = ""

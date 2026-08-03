@@ -2,7 +2,8 @@ import asyncio
 from unittest.mock import MagicMock, patch
 
 import pytest
-from agentlite.core.adapters import AnthropicAdapter, GeminiAdapter, create_adapter
+
+from agentlite.core.adapters import AnthropicAdapter, GeminiAdapter
 from agentlite.core.config import Config
 from agentlite.core.llm import LLMClient
 from agentlite.core.message import Message
@@ -27,9 +28,8 @@ class TestAdapterSelection:
             assert isinstance(client._adapter, GeminiAdapter)
 
     def test_missing_sdk_raises_clear_error(self):
-        with patch.dict("sys.modules", {"anthropic": None}):
-            with pytest.raises(ImportError, match="anthropic"):
-                AnthropicAdapter(Config(api_key="k", provider="anthropic"))
+        with patch.dict("sys.modules", {"anthropic": None}), pytest.raises(ImportError, match="anthropic"):
+            AnthropicAdapter(Config(api_key="k", provider="anthropic"))
 
 
 class TestToolChoice:

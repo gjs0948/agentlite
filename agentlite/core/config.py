@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from dataclasses import dataclass, field, fields
 from pathlib import Path
+from typing import Any
 
 from dotenv import load_dotenv
 
@@ -19,7 +21,7 @@ def _find_dotenv(start: Path | None = None) -> Path | None:
     return None
 
 
-_DEFAULT_VALUES = {
+_DEFAULT_VALUES: dict[str, Any] = {
     "api_key": "",
     "base_url": "https://api.openai.com/v1",
     "model": "gpt-4o-mini",
@@ -41,7 +43,7 @@ _DEFAULT_VALUES = {
     "log_file": "",
 }
 
-_VALUE_PARSERS = {
+_VALUE_PARSERS: dict[type, Callable[[str], Any]] = {
     bool: lambda v: v.lower() in ("true", "1", "yes"),
     int: int,
     float: float,
@@ -96,7 +98,7 @@ class Config:
                 continue
 
             origin_type = type(getattr(self, f.name))
-            parser = _VALUE_PARSERS.get(origin_type, str)
+            parser: Callable[[str], Any] = _VALUE_PARSERS.get(origin_type, str)
             setattr(self, f.name, parser(env_val))
 
         self._env_loaded = True

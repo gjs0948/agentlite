@@ -1,12 +1,12 @@
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
+
 from agentlite.agents.factory import create_agent, default_subagent_factory
+from agentlite.agents.plan_solve_agent import PlanSolveAgent
 from agentlite.agents.react_agent import ReActAgent
 from agentlite.agents.reflection_agent import ReflectionAgent
-from agentlite.agents.plan_solve_agent import PlanSolveAgent
 from agentlite.core.agent import SimpleAgent
-from agentlite.core.llm import LLMClient
 
 
 class TestCreateAgent:

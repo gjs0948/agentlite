@@ -2,17 +2,14 @@ import asyncio
 import json
 from unittest.mock import MagicMock, patch
 
-import pytest
+from agentlite.agents.react_agent import ReActAgent
 from agentlite.core.agent import SimpleAgent
 from agentlite.core.streaming import (
     StreamBuffer,
     StreamEvent,
     StreamEventType,
     stream_to_json,
-    stream_to_sse,
 )
-from agentlite.agents.react_agent import ReActAgent
-from agentlite.core.config import Config
 
 
 class TestStreamEvent:

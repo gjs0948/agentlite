@@ -1,6 +1,5 @@
 from unittest.mock import MagicMock, patch
 
-import pytest
 from agentlite.core.config import Config
 from agentlite.core.llm import LLMClient
 from agentlite.core.message import Message

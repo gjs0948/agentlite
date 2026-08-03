@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import Optional
-
 from ..core.agent import SimpleAgent
 from ..core.config import Config
 from ..core.llm import LLMClient
@@ -37,7 +35,7 @@ class ReflectionAgent(SimpleAgent):
         current_answer = self._execute(user_input)
         self._reflect_trajectory.append({"phase": "execute", "content": current_answer})
 
-        for i in range(self.max_iterations):
+        for _ in range(self.max_iterations):
             feedback = self._reflect(user_input, current_answer)
             self._reflect_trajectory.append({"phase": "reflect", "content": feedback})
 

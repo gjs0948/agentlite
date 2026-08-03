@@ -1,8 +1,6 @@
-import json
 import os
 from tempfile import TemporaryDirectory
 
-import pytest
 from agentlite.tools.builtin.todo_write import TodoItem, TodoList, TodoWriteTool
 
 

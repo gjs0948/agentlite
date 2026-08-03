@@ -1,7 +1,6 @@
-import json
-import math
 
 import pytest
+
 from agentlite.tools.base import Tool, ToolParameter
 from agentlite.tools.builtin.calculator import CalculatorTool
 from agentlite.tools.registry import ToolRegistry

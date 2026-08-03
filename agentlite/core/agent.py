@@ -4,21 +4,23 @@ import asyncio
 import json
 import logging
 import sys
-from typing import Any, AsyncIterator, Iterator, Optional
+from collections.abc import AsyncIterator, Iterator
+from typing import Any
 
+from ..context.memory import Memory
+from ..context.truncator import ObservationTruncator
+from ..tools.base import Tool
+from ..tools.filter import ToolFilter
+from ..tools.registry import ToolRegistry
+from ..tools.response import ToolResponse
 from .config import Config
 from .lifecycle import AgentEvent, EventType, LifecycleHook
 from .llm import LLMClient
 from .logging import get_logger, setup_logging
-from .message import Message, MessageRole
+from .message import Message
 from .session_store import SessionStore
 from .streaming import StreamEvent, StreamEventType
 from .trace_logger import TraceLogger
-from ..context.memory import Memory
-from ..context.truncator import ObservationTruncator
-from ..tools.filter import ToolFilter
-from ..tools.registry import ToolRegistry
-from ..tools.response import ToolResponse
 
 
 def _safe_print(*args: Any, **kwargs: Any) -> None:
@@ -253,7 +255,7 @@ class SimpleAgent:
         return self.memory.get_messages()
 
     def run_as_subagent(self, task: str, tool_filter: ToolFilter | None = None) -> Message:
-        saved_tools: dict[str, object] = {}
+        saved_tools: dict[str, Tool] = {}
         if tool_filter and self.tool_registry:
             allowed = tool_filter.filter(list(self.tool_registry._tools.keys()))
             for name in list(self.tool_registry._tools.keys()):
@@ -290,7 +292,7 @@ class SimpleAgent:
                 hook(event),
                 timeout=self.config.hook_timeout_seconds,
             )
-        except asyncio.TimeoutError:
+        except TimeoutError:
             self._log.warning("Hook %s timed out after %ss", event_type.value, self.config.hook_timeout_seconds)
         except Exception as e:
             self._log.warning("Hook %s error: %s", event_type.value, e)
@@ -417,7 +419,7 @@ class SimpleAgent:
         final_content = ""
 
         try:
-            response = {"content": "", "tool_calls": []}
+            response: dict[str, Any] = {"content": "", "tool_calls": []}
             if tool_schemas:
                 async for ev in self.llm.astream_invoke(messages, tools=tool_schemas):
                     if ev["type"] == "delta":

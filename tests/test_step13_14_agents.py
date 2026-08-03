@@ -1,9 +1,7 @@
 from unittest.mock import MagicMock, patch
 
-import pytest
-from agentlite.core.config import Config
-from agentlite.agents.reflection_agent import ReflectionAgent
 from agentlite.agents.plan_solve_agent import PlanSolveAgent
+from agentlite.agents.reflection_agent import ReflectionAgent
 
 
 class TestReflectionAgent:
@@ -66,5 +64,5 @@ class TestPlanSolveAgent:
             }
 
             agent = PlanSolveAgent(llm=mock_llm)
-            result = agent.run("Simple task")
+            agent.run("Simple task")
             assert len(agent.plan) == 1

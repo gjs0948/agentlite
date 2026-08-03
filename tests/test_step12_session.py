@@ -1,9 +1,7 @@
-import json
 import os
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-import pytest
 from agentlite.core.config import Config
 from agentlite.core.message import Message
 from agentlite.core.session_store import SessionStore
@@ -36,7 +34,7 @@ class TestSessionStore:
     def test_delete_session(self):
         with TemporaryDirectory() as tmp:
             store = SessionStore(session_dir=tmp)
-            path = store.save(history=[Message.user("x")], config=Config())
+            store.save(history=[Message.user("x")], config=Config())
             sessions = store.list_sessions()
             assert len(sessions) == 1
             store.delete(sessions[0].filename.replace(".json", ""))

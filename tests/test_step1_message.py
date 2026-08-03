@@ -1,4 +1,3 @@
-import pytest
 from agentlite import Message, MessageRole
 
 

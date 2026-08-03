@@ -1,6 +1,5 @@
 from unittest.mock import MagicMock, patch
 
-import pytest
 from agentlite.context.memory import Memory
 from agentlite.context.token_counter import TokenCounter
 from agentlite.core.message import Message

@@ -32,8 +32,8 @@ class TraceLogger:
         self._events: list[TraceEvent] = []
         self._start_time = time.time()
 
-        self._jsonl_file = open(self._jsonl_path, "w", encoding="utf-8")
-        self._html_file = open(self._html_path, "w", encoding="utf-8")
+        self._jsonl_file = open(self._jsonl_path, "w", encoding="utf-8")  # noqa: SIM115 - kept open for streaming writes
+        self._html_file = open(self._html_path, "w", encoding="utf-8")  # noqa: SIM115 - kept open for streaming writes
         self._write_html_header()
 
     def log_event(self, event: str, payload: dict[str, Any] | None = None) -> None:
@@ -134,4 +134,3 @@ class TraceLogger:
                 "message": str(exc_val),
             })
         self.finalize()
-        return False

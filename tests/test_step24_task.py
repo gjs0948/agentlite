@@ -1,9 +1,8 @@
 from unittest.mock import MagicMock, patch
 
-import pytest
 from agentlite.core.agent import SimpleAgent
 from agentlite.tools.builtin.task_tool import TaskTool
-from agentlite.tools.filter import ReadOnlyFilter, FullAccessFilter
+from agentlite.tools.filter import FullAccessFilter, ReadOnlyFilter
 
 
 class TestTaskTool:

@@ -1,10 +1,9 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
-from typing import Any
 
 from ..base import Tool, ToolParameter
 from ..response import ToolResponse
@@ -82,7 +81,7 @@ class TodoWriteTool(Tool):
             ),
         ]
 
-    def execute(
+    def execute(  # type: ignore[override]
         self,
         summary: str = "",
         todos: str = "[]",

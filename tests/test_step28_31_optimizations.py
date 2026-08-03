@@ -4,10 +4,11 @@ from unittest.mock import MagicMock, patch
 
 import openai
 import pytest
+
+from agentlite.agents.react_agent import ReActAgent
 from agentlite.core.agent import SimpleAgent
 from agentlite.core.config import Config
 from agentlite.core.llm import LLMClient, _extract_response
-from agentlite.agents.react_agent import ReActAgent
 from agentlite.tools.builtin.calculator import CalculatorTool
 from agentlite.tools.registry import ToolRegistry
 
@@ -106,8 +107,8 @@ class TestUsage:
                 agent.run("hi")
                 trace_file = os.path.join(tmp, [f for f in os.listdir(tmp) if f.endswith(".jsonl")][0])
                 with open(trace_file) as f:
-                    lines = [json.loads(l) for l in f.readlines()]
-                model_events = [l for l in lines if l["event"] == "model_output"]
+                    lines = [json.loads(line) for line in f.readlines()]
+                model_events = [e for e in lines if e["event"] == "model_output"]
                 assert model_events[0]["payload"]["usage"]["total_tokens"] == 15
 
 

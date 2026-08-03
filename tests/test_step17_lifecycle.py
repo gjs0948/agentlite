@@ -1,7 +1,7 @@
 import asyncio
+import contextlib
 from unittest.mock import MagicMock, patch
 
-import pytest
 from agentlite.core.agent import SimpleAgent
 from agentlite.core.lifecycle import AgentEvent, EventType, ExecutionContext
 
@@ -72,10 +72,8 @@ class TestAgentHooks:
                 errors.append(ev.data.get("error", ""))
 
             async def main():
-                try:
+                with contextlib.suppress(RuntimeError):
                     await agent.arun("hi", on_error=on_error)
-                except RuntimeError:
-                    pass
 
             asyncio.run(main())
             assert errors == ["llm exploded"]

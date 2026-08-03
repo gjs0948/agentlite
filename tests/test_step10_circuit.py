@@ -1,8 +1,7 @@
 import time
 
-import pytest
-from agentlite.tools.circuit_breaker import CircuitBreaker
 from agentlite.tools.base import Tool, ToolParameter
+from agentlite.tools.circuit_breaker import CircuitBreaker
 from agentlite.tools.registry import ToolRegistry
 from agentlite.tools.response import ToolResponse
 

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 
 class MessageRole:
@@ -19,9 +19,9 @@ class Message:
         self,
         role: str,
         content: str,
-        name: Optional[str] = None,
-        tool_call_id: Optional[str] = None,
-        tool_calls: Optional[list[dict[str, Any]]] = None,
+        name: str | None = None,
+        tool_call_id: str | None = None,
+        tool_calls: list[dict[str, Any]] | None = None,
     ) -> None:
         self.role = role
         self.content = content
@@ -51,12 +51,12 @@ class Message:
     def assistant(
         cls,
         content: str,
-        tool_calls: Optional[list[dict[str, Any]]] = None,
+        tool_calls: list[dict[str, Any]] | None = None,
     ) -> Message:
         return cls(role=MessageRole.ASSISTANT, content=content, tool_calls=tool_calls)
 
     @classmethod
-    def tool(cls, content: str, tool_call_id: str, name: Optional[str] = None) -> Message:
+    def tool(cls, content: str, tool_call_id: str, name: str | None = None) -> Message:
         return cls(role=MessageRole.TOOL, content=content, tool_call_id=tool_call_id, name=name)
 
     def __repr__(self) -> str:

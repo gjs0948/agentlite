@@ -1,6 +1,5 @@
 import logging
 
-import pytest
 from agentlite.core.logging import get_logger, setup_logging
 
 
@@ -17,6 +16,7 @@ class TestLogging:
         import logging as _logging
         caplog.set_level(_logging.DEBUG, logger="agentlite")
         from unittest.mock import MagicMock, patch
+
         from agentlite.core.agent import SimpleAgent
         from agentlite.core.config import Config
 
