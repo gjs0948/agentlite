@@ -7,13 +7,17 @@
 ## 特性
 
 - **4 种 Agent 范式**：SimpleAgent（工具调用循环）、ReActAgent（思考-行动-观察）、ReflectionAgent（执行-反思-改进）、PlanSolveAgent（规划-执行）
+- **工厂模式**：`create_agent("react")` 一行创建任意类型 Agent + 默认子代理工厂
+- **多 Provider**：OpenAI 兼容（默认）+ Anthropic + Gemini，通过 `Config(provider=...)` 切换
+- **结构化输出**：`chat_json()` / `achat_json()` 强制 JSON 返回；`tool_choice` 强制工具调用
 - **完整工具基础设施**：Tool 基类 + 注册中心、ToolResponse 协议（SUCCESS/PARTIAL/ERROR）、观察截断、熔断器、工具权限过滤
 - **上下文工程**：tiktoken 精确计数、历史压缩（简单/智能摘要）、会话持久化
 - **可观测性**：TraceLogger（JSONL + HTML）、Lifecycle Hooks、流式输出（SSE/JSON）
-- **异步支持**：`arun()` / `arun_stream()` / 并行工具执行
+- **异步支持**：`arun()` / `arun_stream()` / 并行工具执行 / 多 Agent 并发（`run_concurrently`）
 - **可靠性**：LLM 调用指数退避重试（429/5xx）、超时控制、异常时自动保存会话
 - **成本可见**：每次 LLM 调用的 token 用量自动写入 trace 统计
 - **双通道流式**：同步 `run_stream()` + 异步 `arun_stream()`
+- **工程化**：标准 logging、ruff + mypy 全绿、交互式 REPL（`uv run agentlite`）
 - **知识系统**：Skills 渐进式披露（元数据 → 正文 → 资源）
 - **子代理委派**：TaskTool 隔离上下文 + 工具权限控制
 
@@ -22,6 +26,13 @@
 ```bash
 uv sync                    # 安装依赖
 cp .env.example .env       # 配置 LLM_API_KEY / LLM_BASE_URL / LLM_MODEL
+```
+
+## 交互式 REPL
+
+```bash
+uv run agentlite --agent react --debug
+# You> 帮我计算 15 * 27
 ```
 
 ## 快速开始
