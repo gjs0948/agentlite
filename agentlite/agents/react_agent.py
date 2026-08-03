@@ -386,6 +386,9 @@ class ReActAgent(SimpleAgent):
                     if ev["type"] == "delta":
                         if _wanted(StreamEventType.LLM_CHUNK):
                             yield StreamEvent.create(StreamEventType.LLM_CHUNK, self.name, chunk=ev["content"])
+                    elif ev["type"] == "thinking":
+                        if _wanted(StreamEventType.THINKING):
+                            yield StreamEvent.create(StreamEventType.THINKING, self.name, reasoning=ev["content"])
                     else:
                         response = ev
 
