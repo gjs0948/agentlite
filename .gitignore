@@ -20,3 +20,6 @@ traces/
 
 # Sessions
 sessions/
+
+# Memory runtime files
+memory/
