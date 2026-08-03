@@ -11,6 +11,9 @@
 - **上下文工程**：tiktoken 精确计数、历史压缩（简单/智能摘要）、会话持久化
 - **可观测性**：TraceLogger（JSONL + HTML）、Lifecycle Hooks、流式输出（SSE/JSON）
 - **异步支持**：`arun()` / `arun_stream()` / 并行工具执行
+- **可靠性**：LLM 调用指数退避重试（429/5xx）、超时控制、异常时自动保存会话
+- **成本可见**：每次 LLM 调用的 token 用量自动写入 trace 统计
+- **双通道流式**：同步 `run_stream()` + 异步 `arun_stream()`
 - **知识系统**：Skills 渐进式披露（元数据 → 正文 → 资源）
 - **子代理委派**：TaskTool 隔离上下文 + 工具权限控制
 
