@@ -3,13 +3,14 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
-from typing import Any, Optional
+from typing import Any, AsyncIterator, Optional
 
 from ..core.agent import SimpleAgent
 from ..core.config import Config
 from ..core.lifecycle import EventType, LifecycleHook
 from ..core.llm import LLMClient
 from ..core.message import Message, MessageRole
+from ..core.streaming import StreamEvent, StreamEventType
 from ..core.trace_logger import TraceLogger
 from ..tools.registry import ToolRegistry
 from ..tools.response import ToolResponse
@@ -357,6 +358,93 @@ class ReActAgent(SimpleAgent):
         schemas = [self._THOUGHT_SCHEMA, self._FINISH_SCHEMA]
         schemas.extend(self.tool_registry.get_schemas())
         return schemas
+
+    async def arun_stream(
+        self,
+        user_input: str,
+        include_types: set[StreamEventType] | None = None,
+    ) -> AsyncIterator[StreamEvent]:
+        def _wanted(t: StreamEventType) -> bool:
+            return include_types is None or t in include_types
+
+        yield StreamEvent.create(StreamEventType.AGENT_START, self.name, input_text=user_input)
+
+        self.memory.build_compressible_messages(self.llm.chat)
+        self._thoughts.clear()
+        user_msg = Message.user(user_input)
+        self.memory.add(user_msg)
+        messages = self.memory.build_messages(self._system_message)
+        tool_schemas = self._all_schemas()
+
+        try:
+            for step in range(self.max_steps):
+                if _wanted(StreamEventType.STEP_START):
+                    yield StreamEvent.create(StreamEventType.STEP_START, self.name, step=step + 1)
+
+                response: dict[str, Any] = {"content": "", "tool_calls": []}
+                async for ev in self.llm.astream_invoke(messages, tools=tool_schemas):
+                    if ev["type"] == "delta":
+                        if _wanted(StreamEventType.LLM_CHUNK):
+                            yield StreamEvent.create(StreamEventType.LLM_CHUNK, self.name, chunk=ev["content"])
+                    else:
+                        response = ev
+
+                if not response["tool_calls"]:
+                    final = response["content"]
+                    self.memory.add(Message.assistant(final))
+                    if _wanted(StreamEventType.AGENT_FINISH):
+                        yield StreamEvent.create(StreamEventType.AGENT_FINISH, self.name, result=final)
+                    return
+
+                new_messages: list[Message] = []
+                for tc in response["tool_calls"]:
+                    name = tc["name"]
+                    if name == self.THOUGHT_TOOL_NAME:
+                        args = json.loads(tc["arguments"])
+                        reasoning = args.get("reasoning", "")
+                        self._thoughts.append(reasoning)
+                        if _wanted(StreamEventType.THINKING):
+                            yield StreamEvent.create(StreamEventType.THINKING, self.name, reasoning=reasoning[:300])
+                        new_messages.append(Message.tool(content="Thought recorded.", tool_call_id=tc["id"], name=name))
+                    elif name == self.FINISH_TOOL_NAME:
+                        args = json.loads(tc["arguments"])
+                        answer = args.get("answer", "")
+                        self.memory.add(Message.assistant(answer))
+                        if _wanted(StreamEventType.AGENT_FINISH):
+                            yield StreamEvent.create(StreamEventType.AGENT_FINISH, self.name, result=answer)
+                        return
+                    else:
+                        if _wanted(StreamEventType.TOOL_CALL_START):
+                            yield StreamEvent.create(StreamEventType.TOOL_CALL_START, self.name, tool_name=name)
+                        args = json.loads(tc["arguments"])
+                        tool_resp = self.tool_registry.execute(name, **args)
+                        result_text = tool_resp.format_for_llm()
+                        if _wanted(StreamEventType.TOOL_CALL_FINISH):
+                            yield StreamEvent.create(
+                                StreamEventType.TOOL_CALL_FINISH, self.name, tool_name=name, result=result_text[:300],
+                            )
+                        new_messages.append(Message.tool(content=result_text, tool_call_id=tc["id"], name=name))
+
+                assistant_msg = Message.assistant(
+                    content=response["content"] or "",
+                    tool_calls=_to_openai_tool_calls(response["tool_calls"]),
+                )
+                self.memory.add(assistant_msg)
+                messages.append(assistant_msg)
+                self.memory.add_messages(new_messages)
+                messages.extend(new_messages)
+
+                if _wanted(StreamEventType.STEP_FINISH):
+                    yield StreamEvent.create(StreamEventType.STEP_FINISH, self.name, step=step + 1)
+
+            final = await self.llm.achat(messages)
+            self.memory.add(Message.assistant(final))
+            if _wanted(StreamEventType.AGENT_FINISH):
+                yield StreamEvent.create(StreamEventType.AGENT_FINISH, self.name, result=final)
+        except Exception as e:
+            if _wanted(StreamEventType.ERROR):
+                yield StreamEvent.create(StreamEventType.ERROR, self.name, error=str(e), error_type=type(e).__name__)
+            raise
 
     @property
     def thoughts(self) -> list[str]:

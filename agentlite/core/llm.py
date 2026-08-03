@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, AsyncIterator
 
 from openai import AsyncOpenAI, OpenAI
 
@@ -65,6 +65,49 @@ class LLMClient:
             max_tokens=self.config.max_tokens,
             **({"tools": tools} if tools else {}),
         ))
+
+    async def astream_invoke(
+        self,
+        messages: list[Message],
+        tools: list[dict[str, Any]] | None = None,
+    ) -> AsyncIterator[dict[str, Any]]:
+        """Streams LLM output. Yields {'type': 'delta', 'content': str} per chunk,
+        then a final {'type': 'done', 'content': str, 'tool_calls': [...]} event."""
+        stream = await self._async_client.chat.completions.create(
+            model=self.config.model,
+            messages=[m.to_dict() for m in messages],
+            temperature=self.config.temperature,
+            max_tokens=self.config.max_tokens,
+            stream=True,
+            **({"tools": tools} if tools else {}),
+        )
+
+        full_content = ""
+        tool_calls: dict[int, dict[str, str]] = {}
+
+        async for chunk in stream:
+            if not chunk.choices:
+                continue
+            delta = chunk.choices[0].delta
+            if delta.content:
+                full_content += delta.content
+                yield {"type": "delta", "content": delta.content}
+            if delta.tool_calls:
+                for tc in delta.tool_calls:
+                    idx = tc.index
+                    entry = tool_calls.setdefault(idx, {"id": "", "name": "", "arguments": ""})
+                    if tc.id:
+                        entry["id"] = tc.id
+                    if tc.function and tc.function.name:
+                        entry["name"] = tc.function.name
+                    if tc.function and tc.function.arguments:
+                        entry["arguments"] += tc.function.arguments
+
+        calls = [
+            {"id": v["id"], "name": v["name"], "arguments": v["arguments"]}
+            for v in tool_calls.values()
+        ]
+        yield {"type": "done", "content": full_content, "tool_calls": calls}
 
 
 def _extract_response(response: Any) -> dict[str, Any]:

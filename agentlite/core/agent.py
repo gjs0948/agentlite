@@ -3,13 +3,14 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
-from typing import Any, Optional
+from typing import Any, AsyncIterator, Optional
 
 from .config import Config
 from .lifecycle import AgentEvent, EventType, LifecycleHook
 from .llm import LLMClient
 from .message import Message, MessageRole
 from .session_store import SessionStore
+from .streaming import StreamEvent, StreamEventType
 from .trace_logger import TraceLogger
 from ..context.memory import Memory
 from ..context.truncator import ObservationTruncator
@@ -338,3 +339,68 @@ class SimpleAgent:
                 })
             results.append(Message.tool(content=result_text, tool_call_id=tc["id"], name=name))
         return results
+
+    async def arun_stream(
+        self,
+        user_input: str,
+        include_types: set[StreamEventType] | None = None,
+    ) -> AsyncIterator[StreamEvent]:
+        def _wanted(t: StreamEventType) -> bool:
+            return include_types is None or t in include_types
+
+        yield StreamEvent.create(StreamEventType.AGENT_START, self.name, input_text=user_input)
+
+        self.memory.build_compressible_messages(self.llm.chat)
+        user_msg = Message.user(user_input)
+        self.memory.add(user_msg)
+        messages = self.memory.build_messages(self._system_message)
+
+        tool_schemas = self.tool_registry.get_schemas()
+        final_content = ""
+
+        try:
+            response = {"content": "", "tool_calls": []}
+            if tool_schemas:
+                async for ev in self.llm.astream_invoke(messages, tools=tool_schemas):
+                    if ev["type"] == "delta":
+                        if _wanted(StreamEventType.LLM_CHUNK):
+                            yield StreamEvent.create(StreamEventType.LLM_CHUNK, self.name, chunk=ev["content"])
+                    else:
+                        response = ev
+            else:
+                async for ev in self.llm.astream_invoke(messages):
+                    if ev["type"] == "delta":
+                        if _wanted(StreamEventType.LLM_CHUNK):
+                            yield StreamEvent.create(StreamEventType.LLM_CHUNK, self.name, chunk=ev["content"])
+                    else:
+                        response = ev
+
+            final_content = response["content"]
+
+            if response["tool_calls"]:
+                for tc in response["tool_calls"]:
+                    if _wanted(StreamEventType.TOOL_CALL_START):
+                        yield StreamEvent.create(StreamEventType.TOOL_CALL_START, self.name, tool_name=tc["name"])
+                    args = json.loads(tc["arguments"])
+                    tool_resp = self.tool_registry.execute(tc["name"], **args)
+                    result_text = tool_resp.format_for_llm()
+                    if _wanted(StreamEventType.TOOL_CALL_FINISH):
+                        yield StreamEvent.create(
+                            StreamEventType.TOOL_CALL_FINISH, self.name,
+                            tool_name=tc["name"], result=result_text[:300],
+                        )
+                    messages.append(Message.assistant(
+                        content="", tool_calls=_to_openai_tool_calls(response["tool_calls"]),
+                    ))
+                    messages.append(Message.tool(content=result_text, tool_call_id=tc["id"], name=tc["name"]))
+                    self.memory.add(Message.user("(tool execution)"))
+
+                final_content = await self.llm.achat(messages)
+
+            self.memory.add(Message.assistant(final_content))
+            if _wanted(StreamEventType.AGENT_FINISH):
+                yield StreamEvent.create(StreamEventType.AGENT_FINISH, self.name, result=final_content)
+        except Exception as e:
+            if _wanted(StreamEventType.ERROR):
+                yield StreamEvent.create(StreamEventType.ERROR, self.name, error=str(e), error_type=type(e).__name__)
+            raise
