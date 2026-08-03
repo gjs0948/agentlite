@@ -9,6 +9,9 @@ dependencies = [
     "tiktoken>=0.13.0",
 ]
 
+[project.scripts]
+agentlite = "agentlite.cli:main"
+
 [dependency-groups]
 dev = [
     "mypy>=2.3.0",
