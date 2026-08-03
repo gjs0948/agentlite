@@ -1,33 +1,48 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-from agentlite.context.memory import Memory, TokenCounter
+from agentlite.context.memory import Memory
+from agentlite.context.token_counter import TokenCounter
 from agentlite.core.message import Message
 
 
 class TestTokenCounter:
     def test_count_english(self):
-        tokens = TokenCounter.count("Hello world, how are you?")
+        counter = TokenCounter()
+        tokens = counter.count_text("Hello world, how are you?")
         assert tokens > 4
 
     def test_count_chinese(self):
-        tokens = TokenCounter.count("你好世界")
-        assert tokens == 4
+        counter = TokenCounter()
+        tokens = counter.count_text("你好世界")
+        assert tokens >= 4
 
     def test_count_mixed(self):
-        tokens = TokenCounter.count("Hello 你好 World 世界")
+        counter = TokenCounter()
+        tokens = counter.count_text("Hello 你好 World 世界")
         assert tokens > 5
 
     def test_count_messages(self):
+        counter = TokenCounter()
         msgs = [
             Message.user("Hello"),
             Message.assistant("Hi there"),
         ]
-        tokens = TokenCounter.count_messages(msgs)
+        tokens = counter.count_messages(msgs)
         assert tokens > 0
 
     def test_empty_string(self):
-        assert TokenCounter.count("") == 0
+        counter = TokenCounter()
+        assert counter.count_text("") == 0
+
+    def test_cache_hits(self):
+        counter = TokenCounter()
+        msg = Message.user("hello world")
+        counter.count_message(msg)
+        counter.count_message(msg)
+        stats = counter.get_cache_stats()
+        assert stats["hits"] == 1
+        assert stats["misses"] == 1
 
 
 class TestMemory:

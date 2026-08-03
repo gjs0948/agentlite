@@ -1,27 +1,7 @@
 from __future__ import annotations
 
 from ..core.message import Message, MessageRole
-
-
-class TokenCounter:
-    """Simple token estimator. Chinese ~1 char/token, others ~4 chars/token."""
-
-    @staticmethod
-    def count(text: str) -> int:
-        if not text:
-            return 0
-        chinese_chars = sum(1 for c in text if "\u4e00" <= c <= "\u9fff")
-        other_chars = len(text) - chinese_chars
-        other_tokens = max(1, other_chars // 4) if other_chars > 0 else 0
-        return chinese_chars + other_tokens
-
-    @staticmethod
-    def count_messages(messages: list[Message]) -> int:
-        total = 0
-        for m in messages:
-            total += TokenCounter.count(m.content)
-            total += 4
-        return total
+from .token_counter import TokenCounter
 
 
 class Memory:
@@ -37,6 +17,7 @@ class Memory:
         self.compression_threshold = compression_threshold
         self.min_retain_rounds = min_retain_rounds
         self._user_indices: list[int] = []
+        self._token_counter = TokenCounter()
 
     def add(self, message: Message) -> None:
         self._messages.append(message)
@@ -63,7 +44,7 @@ class Memory:
         return rounds
 
     def needs_compression(self) -> bool:
-        total = TokenCounter.count_messages(self._messages)
+        total = self._token_counter.count_messages(self._messages)
         return total > int(self.max_tokens * self.compression_threshold)
 
     def _rounds_exceed_min(self) -> bool:
@@ -114,4 +95,4 @@ class Memory:
 
     @property
     def token_count(self) -> int:
-        return TokenCounter.count_messages(self._messages)
+        return self._token_counter.count_messages(self._messages)
