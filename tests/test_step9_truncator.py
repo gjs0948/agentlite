@@ -3,7 +3,7 @@ import os
 from tempfile import TemporaryDirectory
 
 import pytest
-from agentlite.truncator import ObservationTruncator, TruncationResult
+from agentlite.context.truncator import ObservationTruncator, TruncationResult
 
 
 class TestObservationTruncator:

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from .message import Message, MessageRole
+from ..core.message import Message, MessageRole
 
 
 class TokenCounter:

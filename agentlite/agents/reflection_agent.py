@@ -2,11 +2,11 @@ from __future__ import annotations
 
 from typing import Optional
 
-from .agent import SimpleAgent
-from .config import Config
-from .llm import LLMClient
-from .message import Message
-from .tool_registry import ToolRegistry
+from ..core.agent import SimpleAgent
+from ..core.config import Config
+from ..core.llm import LLMClient
+from ..core.message import Message
+from ..tools.registry import ToolRegistry
 
 
 class ReflectionAgent(SimpleAgent):

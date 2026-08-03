@@ -3,7 +3,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from .tool_response import ToolResponse
+from .response import ToolResponse
 
 
 class CircuitBreaker:

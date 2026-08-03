@@ -3,7 +3,7 @@ import os
 from tempfile import TemporaryDirectory
 
 import pytest
-from agentlite.trace_logger import TraceLogger
+from agentlite.core.trace_logger import TraceLogger
 
 
 class TestTraceLogger:

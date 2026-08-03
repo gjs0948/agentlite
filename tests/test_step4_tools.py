@@ -2,9 +2,10 @@ import json
 import math
 
 import pytest
-from agentlite.tool import CalculatorTool, Tool, ToolParameter
-from agentlite.tool_registry import ToolRegistry
-from agentlite.tool_response import ToolResponse
+from agentlite.tools.base import Tool, ToolParameter
+from agentlite.tools.builtin.calculator import CalculatorTool
+from agentlite.tools.registry import ToolRegistry
+from agentlite.tools.response import ToolResponse
 
 
 class MockTool(Tool):

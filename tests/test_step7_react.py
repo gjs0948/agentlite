@@ -1,15 +1,15 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-from agentlite.config import Config
-from agentlite.react_agent import ReActAgent
-from agentlite.tool import CalculatorTool
-from agentlite.tool_registry import ToolRegistry
+from agentlite.core.config import Config
+from agentlite.agents.react_agent import ReActAgent
+from agentlite.tools.builtin.calculator import CalculatorTool
+from agentlite.tools.registry import ToolRegistry
 
 
 class TestReActAgent:
     def test_direct_answer_no_tools(self):
-        with patch("agentlite.llm.OpenAI"):
+        with patch("agentlite.core.llm.OpenAI"):
             mock_llm = MagicMock()
             mock_llm.chat_with_tools.return_value = {
                 "content": "Hello! How can I help you?",
@@ -23,7 +23,7 @@ class TestReActAgent:
             assert len(agent.thoughts) == 0
 
     def test_thought_then_finish(self):
-        with patch("agentlite.llm.OpenAI"):
+        with patch("agentlite.core.llm.OpenAI"):
             mock_llm = MagicMock()
             mock_llm.chat_with_tools.side_effect = [
                 {
@@ -48,7 +48,7 @@ class TestReActAgent:
             assert "This is simple arithmetic" in agent.thoughts[0]
 
     def test_thought_action_observation_finish(self):
-        with patch("agentlite.llm.OpenAI"):
+        with patch("agentlite.core.llm.OpenAI"):
             mock_llm = MagicMock()
             mock_llm.chat_with_tools.side_effect = [
                 {
@@ -81,7 +81,7 @@ class TestReActAgent:
             assert len(agent.thoughts) >= 1
 
     def test_finish_directly(self):
-        with patch("agentlite.llm.OpenAI"):
+        with patch("agentlite.core.llm.OpenAI"):
             mock_llm = MagicMock()
             mock_llm.chat_with_tools.return_value = {
                 "content": "",
@@ -97,7 +97,7 @@ class TestReActAgent:
             assert len(agent.thoughts) == 0
 
     def test_max_steps_reached(self):
-        with patch("agentlite.llm.OpenAI"):
+        with patch("agentlite.core.llm.OpenAI"):
             mock_llm = MagicMock()
             mock_llm.chat_with_tools.return_value = {
                 "content": "",
@@ -115,7 +115,7 @@ class TestReActAgent:
             assert result == "Sorry, I ran out of steps."
 
     def test_all_schemas_includes_thought_and_finish(self):
-        with patch("agentlite.llm.OpenAI"):
+        with patch("agentlite.core.llm.OpenAI"):
             mock_llm = MagicMock()
             mock_llm.chat_with_tools.return_value = {
                 "content": "ok", "tool_calls": []
@@ -133,7 +133,7 @@ class TestReActAgent:
             assert "calculator" in names
 
     def test_thoughts_reset_per_run(self):
-        with patch("agentlite.llm.OpenAI"):
+        with patch("agentlite.core.llm.OpenAI"):
             mock_llm = MagicMock()
             mock_llm.chat_with_tools.side_effect = [
                 {

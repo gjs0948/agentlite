@@ -1,8 +1,8 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-from agentlite.memory import Memory, TokenCounter
-from agentlite.message import Message
+from agentlite.context.memory import Memory, TokenCounter
+from agentlite.core.message import Message
 
 
 class TestTokenCounter:
@@ -95,39 +95,39 @@ class TestMemory:
 
 class TestSimpleAgentMemory:
     def test_history_property(self):
-        with patch("agentlite.agent.LLMClient") as mock_cls:
+        with patch("agentlite.core.agent.LLMClient") as mock_cls:
             mock_llm = MagicMock()
             mock_llm.chat_with_tools.return_value = {
                 "content": "ok", "tool_calls": []
             }
             mock_cls.return_value = mock_llm
 
-            agent = __import__("agentlite.agent", fromlist=["SimpleAgent"]).SimpleAgent(llm=mock_llm)
+            agent = __import__("agentlite.core.agent", fromlist=["SimpleAgent"]).SimpleAgent(llm=mock_llm)
             agent.run("Hi")
             assert len(agent.history) == 2
 
     def test_clear_history(self):
-        with patch("agentlite.agent.LLMClient") as mock_cls:
+        with patch("agentlite.core.agent.LLMClient") as mock_cls:
             mock_llm = MagicMock()
             mock_llm.chat_with_tools.return_value = {
                 "content": "ok", "tool_calls": []
             }
             mock_cls.return_value = mock_llm
 
-            agent = __import__("agentlite.agent", fromlist=["SimpleAgent"]).SimpleAgent(llm=mock_llm)
+            agent = __import__("agentlite.core.agent", fromlist=["SimpleAgent"]).SimpleAgent(llm=mock_llm)
             agent.run("Hello")
             assert len(agent.history) > 0
             agent.clear_history()
             assert len(agent.history) == 0
 
     def test_compression_not_triggered_for_short_conversation(self):
-        with patch("agentlite.agent.LLMClient") as mock_cls:
+        with patch("agentlite.core.agent.LLMClient") as mock_cls:
             mock_llm = MagicMock()
             mock_llm.chat_with_tools.return_value = {
                 "content": "ok", "tool_calls": []
             }
             mock_cls.return_value = mock_llm
 
-            agent = __import__("agentlite.agent", fromlist=["SimpleAgent"]).SimpleAgent(llm=mock_llm)
+            agent = __import__("agentlite.core.agent", fromlist=["SimpleAgent"]).SimpleAgent(llm=mock_llm)
             agent.run("Hi")
             assert agent.memory._summary == ""

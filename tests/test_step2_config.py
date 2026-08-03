@@ -3,13 +3,13 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import pytest
-from agentlite.config import Config
+from agentlite.core.config import Config
 
 
 class TestConfig:
     def test_defaults(self):
         with (
-            patch("agentlite.config.load_dotenv"),
+            patch("agentlite.core.config.load_dotenv"),
             patch.dict(os.environ, {}, clear=True),
         ):
             cfg = Config()
@@ -32,7 +32,7 @@ class TestConfig:
                 f.write("LLM_MODEL=gpt-4o\nLLM_API_KEY=sk-test\n")
 
             with patch.dict(os.environ, {}, clear=True):
-                with patch("agentlite.config.Path.cwd", return_value=tmpdir):
+                with patch("agentlite.core.config.Path.cwd", return_value=tmpdir):
                     cfg = Config()
                     assert cfg.model == "gpt-4o"
                     assert cfg.api_key == "sk-test"
@@ -44,7 +44,7 @@ class TestConfig:
                 f.write("LLM_MODEL=gpt-4o\n")
 
             with patch.dict(os.environ, {}, clear=True):
-                with patch("agentlite.config.Path.cwd", return_value=tmpdir):
+                with patch("agentlite.core.config.Path.cwd", return_value=tmpdir):
                     cfg = Config(model="my-model")
                     assert cfg.model == "my-model"
 
@@ -55,6 +55,6 @@ class TestConfig:
                 f.write("LLM_DEBUG=true\n")
 
             with patch.dict(os.environ, {}, clear=True):
-                with patch("agentlite.config.Path.cwd", return_value=tmpdir):
+                with patch("agentlite.core.config.Path.cwd", return_value=tmpdir):
                     cfg = Config()
                     assert cfg.debug is True

@@ -1,14 +1,14 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-from agentlite.config import Config
-from agentlite.reflection_agent import ReflectionAgent
-from agentlite.plan_solve_agent import PlanSolveAgent
+from agentlite.core.config import Config
+from agentlite.agents.reflection_agent import ReflectionAgent
+from agentlite.agents.plan_solve_agent import PlanSolveAgent
 
 
 class TestReflectionAgent:
     def test_execute_and_return(self):
-        with patch("agentlite.llm.OpenAI"):
+        with patch("agentlite.core.llm.OpenAI"):
             mock_llm = MagicMock()
             mock_llm.chat.return_value = "An answer that is already perfect. 无需改进"
 
@@ -18,7 +18,7 @@ class TestReflectionAgent:
             assert len(agent.trajectory) == 2  # execute + reflect
 
     def test_refine_loop(self):
-        with patch("agentlite.llm.OpenAI"):
+        with patch("agentlite.core.llm.OpenAI"):
             mock_llm = MagicMock()
             mock_llm.chat.side_effect = [
                 "Initial answer: Python is a snake.",
@@ -35,7 +35,7 @@ class TestReflectionAgent:
 
 class TestPlanSolveAgent:
     def test_generates_plan_and_executes(self):
-        with patch("agentlite.llm.OpenAI"):
+        with patch("agentlite.core.llm.OpenAI"):
             mock_llm = MagicMock()
             mock_llm.chat_with_tools.side_effect = [
                 {
@@ -58,7 +58,7 @@ class TestPlanSolveAgent:
             assert len(agent.step_results) == 2
 
     def test_plan_without_tools(self):
-        with patch("agentlite.llm.OpenAI"):
+        with patch("agentlite.core.llm.OpenAI"):
             mock_llm = MagicMock()
             mock_llm.chat_with_tools.return_value = {
                 "content": "Just do it yourself.",

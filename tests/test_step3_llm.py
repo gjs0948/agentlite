@@ -1,9 +1,9 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-from agentlite.config import Config
-from agentlite.llm import LLMClient
-from agentlite.message import Message
+from agentlite.core.config import Config
+from agentlite.core.llm import LLMClient
+from agentlite.core.message import Message
 
 
 class TestLLMClient:
@@ -14,7 +14,7 @@ class TestLLMClient:
         ]
 
         cfg = Config(api_key="sk-test")
-        with patch("agentlite.llm.OpenAI") as mock_openai_cls:
+        with patch("agentlite.core.llm.OpenAI") as mock_openai_cls:
             mock_client = MagicMock()
             mock_client.chat.completions.create.return_value = mock_response
             mock_openai_cls.return_value = mock_client
@@ -32,7 +32,7 @@ class TestLLMClient:
         ]
 
         cfg = Config(api_key="sk-test")
-        with patch("agentlite.llm.OpenAI") as mock_openai_cls:
+        with patch("agentlite.core.llm.OpenAI") as mock_openai_cls:
             mock_client = MagicMock()
             mock_client.chat.completions.create.return_value = mock_response
             mock_openai_cls.return_value = mock_client
@@ -54,7 +54,7 @@ class TestLLMClient:
         mock_response.choices = [mock_choice]
 
         cfg = Config(api_key="sk-test")
-        with patch("agentlite.llm.OpenAI") as mock_openai_cls:
+        with patch("agentlite.core.llm.OpenAI") as mock_openai_cls:
             mock_client = MagicMock()
             mock_client.chat.completions.create.return_value = mock_response
             mock_openai_cls.return_value = mock_client
@@ -75,7 +75,7 @@ class TestLLMClient:
         ]
 
         cfg = Config(api_key="sk-test", model="gpt-4o", temperature=0.5, max_tokens=1024)
-        with patch("agentlite.llm.OpenAI") as mock_openai_cls:
+        with patch("agentlite.core.llm.OpenAI") as mock_openai_cls:
             mock_client = MagicMock()
             mock_client.chat.completions.create.return_value = mock_response
             mock_openai_cls.return_value = mock_client

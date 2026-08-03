@@ -4,9 +4,9 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import pytest
-from agentlite.config import Config
-from agentlite.message import Message
-from agentlite.session_store import SessionStore
+from agentlite.core.config import Config
+from agentlite.core.message import Message
+from agentlite.core.session_store import SessionStore
 
 
 class TestSessionStore:
@@ -45,7 +45,7 @@ class TestSessionStore:
     def test_config_consistency_warnings(self):
         store = SessionStore()
         saved = {"config": {"model": "gpt-4", "base_url": "https://old/v1"}}
-        with patch("agentlite.config.load_dotenv"):
+        with patch("agentlite.core.config.load_dotenv"):
             current = Config(model="custom-model", base_url="https://new/v1")
             warnings = store.check_config_consistency(saved, current)
             assert len(warnings) == 2
@@ -53,7 +53,7 @@ class TestSessionStore:
     def test_config_consistency_no_warnings(self):
         store = SessionStore()
         saved = {"config": {"model": "x", "base_url": "https://x/v1"}}
-        with patch("agentlite.config.load_dotenv"):
+        with patch("agentlite.core.config.load_dotenv"):
             current = Config(model="x", base_url="https://x/v1")
             warnings = store.check_config_consistency(saved, current)
             assert len(warnings) == 0

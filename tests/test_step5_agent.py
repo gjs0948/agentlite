@@ -1,24 +1,24 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-from agentlite.agent import SimpleAgent
-from agentlite.config import Config
-from agentlite.llm import LLMClient
-from agentlite.message import Message, MessageRole
-from agentlite.tool import CalculatorTool
-from agentlite.tool_registry import ToolRegistry
+from agentlite.core.agent import SimpleAgent
+from agentlite.core.config import Config
+from agentlite.core.llm import LLMClient
+from agentlite.core.message import Message, MessageRole
+from agentlite.tools.builtin.calculator import CalculatorTool
+from agentlite.tools.registry import ToolRegistry
 
 
 @pytest.fixture
 def mock_llm():
     cfg = Config(api_key="sk-test")
-    with patch("agentlite.llm.OpenAI"):
+    with patch("agentlite.core.llm.OpenAI"):
         return LLMClient(cfg)
 
 
 class TestSimpleAgent:
     def test_basic_chat_no_tools(self):
-        with patch("agentlite.agent.LLMClient") as mock_llm_cls:
+        with patch("agentlite.core.agent.LLMClient") as mock_llm_cls:
             mock_llm = MagicMock()
             mock_llm.chat_with_tools.return_value = {
                 "content": "Hello! How can I help?",
@@ -33,7 +33,7 @@ class TestSimpleAgent:
             assert len(agent.history) == 2
 
     def test_single_tool_call(self):
-        with patch("agentlite.agent.LLMClient") as mock_llm_cls:
+        with patch("agentlite.core.agent.LLMClient") as mock_llm_cls:
             mock_llm = MagicMock()
             mock_llm.chat_with_tools.side_effect = [
                 {
@@ -59,7 +59,7 @@ class TestSimpleAgent:
             assert len(agent.history) >= 4
 
     def test_max_iterations_reached(self):
-        with patch("agentlite.agent.LLMClient") as mock_llm_cls:
+        with patch("agentlite.core.agent.LLMClient") as mock_llm_cls:
             mock_llm = MagicMock()
             tool_calls_response = {
                 "content": "",
@@ -82,7 +82,7 @@ class TestSimpleAgent:
             assert result == "Forced final answer."
 
     def test_debug_mode_output(self, capsys):
-        with patch("agentlite.agent.LLMClient") as mock_llm_cls:
+        with patch("agentlite.core.agent.LLMClient") as mock_llm_cls:
             mock_llm = MagicMock()
             mock_llm.chat_with_tools.side_effect = [
                 {
@@ -110,7 +110,7 @@ class TestSimpleAgent:
             assert "[Tool Result]" in captured.out
 
     def test_clear_history(self):
-        with patch("agentlite.agent.LLMClient") as mock_llm_cls:
+        with patch("agentlite.core.agent.LLMClient") as mock_llm_cls:
             mock_llm = MagicMock()
             mock_llm.chat_with_tools.return_value = {
                 "content": "ok", "tool_calls": []
@@ -124,7 +124,7 @@ class TestSimpleAgent:
             assert len(agent.history) == 0
 
     def test_system_prompt_included(self):
-        with patch("agentlite.agent.LLMClient") as mock_llm_cls:
+        with patch("agentlite.core.agent.LLMClient") as mock_llm_cls:
             mock_llm = MagicMock()
             mock_llm.chat_with_tools.return_value = {
                 "content": "ok", "tool_calls": []

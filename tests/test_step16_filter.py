@@ -1,5 +1,5 @@
 import pytest
-from agentlite.tool_filter import ReadOnlyFilter, FullAccessFilter, CustomFilter
+from agentlite.tools.filter import ReadOnlyFilter, FullAccessFilter, CustomFilter
 
 
 class TestToolFilter:

@@ -5,13 +5,13 @@ import json
 import sys
 from typing import Any, Optional
 
-from .agent import SimpleAgent
-from .config import Config
-from .llm import LLMClient
-from .message import Message, MessageRole
-from .tool_registry import ToolRegistry
-from .tool_response import ToolResponse
-from .trace_logger import TraceLogger
+from ..core.agent import SimpleAgent
+from ..core.config import Config
+from ..core.llm import LLMClient
+from ..core.message import Message, MessageRole
+from ..core.trace_logger import TraceLogger
+from ..tools.registry import ToolRegistry
+from ..tools.response import ToolResponse
 
 
 def _safe_print(*args: Any, **kwargs: Any) -> None:
