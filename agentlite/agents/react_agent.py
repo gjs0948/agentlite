@@ -7,6 +7,7 @@ from typing import Any, Optional
 
 from ..core.agent import SimpleAgent
 from ..core.config import Config
+from ..core.lifecycle import EventType, LifecycleHook
 from ..core.llm import LLMClient
 from ..core.message import Message, MessageRole
 from ..core.trace_logger import TraceLogger
@@ -241,7 +242,26 @@ class ReActAgent(SimpleAgent):
             trace.finalize()
         return final
 
-    async def arun(self, user_input: str) -> str:
+    async def arun(
+        self,
+        user_input: str,
+        on_start: LifecycleHook = None,
+        on_step: LifecycleHook = None,
+        on_finish: LifecycleHook = None,
+        on_error: LifecycleHook = None,
+    ) -> str:
+        await self._emit_event(EventType.AGENT_START, on_start, input_text=user_input)
+        try:
+            result = await self._arun_impl(user_input, on_step=on_step)
+            await self._emit_event(EventType.AGENT_FINISH, on_finish, result=result)
+            return result
+        except Exception as e:
+            await self._emit_event(
+                EventType.AGENT_ERROR, on_error, error=str(e), error_type=type(e).__name__
+            )
+            raise
+
+    async def _arun_impl(self, user_input: str, on_step: LifecycleHook = None) -> str:
         self.memory.build_compressible_messages(self.llm.chat)
         self._thoughts.clear()
 
@@ -257,6 +277,8 @@ class ReActAgent(SimpleAgent):
         tool_schemas = self._all_schemas()
 
         for step in range(self.max_steps):
+            if on_step:
+                await self._emit_event(EventType.STEP_START, on_step, step=step + 1, max_steps=self.max_steps)
             response = await self.llm.achat_with_tools(messages, tools=tool_schemas)
 
             if trace:

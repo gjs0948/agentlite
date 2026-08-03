@@ -28,6 +28,8 @@ _DEFAULT_VALUES = {
     "debug": False,
     "trace_enabled": False,
     "trace_dir": "traces",
+    "hook_timeout_seconds": 5.0,
+    "max_concurrent_tools": 3,
 }
 
 _VALUE_PARSERS = {
@@ -48,6 +50,8 @@ class Config:
     debug: bool = _DEFAULT_VALUES["debug"]
     trace_enabled: bool = _DEFAULT_VALUES["trace_enabled"]
     trace_dir: str = _DEFAULT_VALUES["trace_dir"]
+    hook_timeout_seconds: float = _DEFAULT_VALUES["hook_timeout_seconds"]
+    max_concurrent_tools: int = _DEFAULT_VALUES["max_concurrent_tools"]
 
     _env_loaded: bool = field(default=False, init=False, repr=False)
 

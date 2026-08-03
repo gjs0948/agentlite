@@ -6,6 +6,7 @@ import sys
 from typing import Any, Optional
 
 from .config import Config
+from .lifecycle import AgentEvent, EventType, LifecycleHook
 from .llm import LLMClient
 from .message import Message, MessageRole
 from .session_store import SessionStore
@@ -217,7 +218,45 @@ class SimpleAgent:
             if tool_filter:
                 self.tool_registry._tools.update(saved_tools)
 
-    async def arun(self, user_input: str) -> str:
+    async def _emit_event(
+        self,
+        event_type: EventType,
+        hook: LifecycleHook,
+        **data: Any,
+    ) -> None:
+        if hook is None:
+            return
+        event = AgentEvent.create(event_type, self.name, **data)
+        try:
+            await asyncio.wait_for(
+                hook(event),
+                timeout=self.config.hook_timeout_seconds,
+            )
+        except asyncio.TimeoutError:
+            _safe_print(f"[Hook Timeout] {event_type.value} exceeded {self.config.hook_timeout_seconds}s")
+        except Exception as e:
+            _safe_print(f"[Hook Error] {event_type.value}: {e}")
+
+    async def arun(
+        self,
+        user_input: str,
+        on_start: LifecycleHook = None,
+        on_step: LifecycleHook = None,
+        on_finish: LifecycleHook = None,
+        on_error: LifecycleHook = None,
+    ) -> str:
+        await self._emit_event(EventType.AGENT_START, on_start, input_text=user_input)
+        try:
+            result = await self._arun_impl(user_input, on_step=on_step)
+            await self._emit_event(EventType.AGENT_FINISH, on_finish, result=result)
+            return result
+        except Exception as e:
+            await self._emit_event(
+                EventType.AGENT_ERROR, on_error, error=str(e), error_type=type(e).__name__
+            )
+            raise
+
+    async def _arun_impl(self, user_input: str, on_step: LifecycleHook = None) -> str:
         self.memory.build_compressible_messages(self.llm.chat)
 
         user_msg = Message.user(user_input)
@@ -246,6 +285,11 @@ class SimpleAgent:
                 })
 
             if response["tool_calls"]:
+                if on_step:
+                    await self._emit_event(
+                        EventType.TOOL_CALL, on_step,
+                        tool_names=[tc["name"] for tc in response["tool_calls"]],
+                    )
                 tool_results = await self._aexecute_tool_calls(response["tool_calls"], trace)
                 openai_tool_calls = _to_openai_tool_calls(response["tool_calls"])
                 assistant_msg = Message.assistant(
